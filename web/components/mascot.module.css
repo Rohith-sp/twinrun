@@ -1,0 +1,126 @@
+.root {
+  display: inline-block;
+  position: relative;
+  line-height: 0;
+  vertical-align: middle;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+.hopl,
+.lean,
+.bob {
+  display: block;
+  transform-origin: 50% 90%;
+}
+.bob {
+  animation: bob 3.6s ease-in-out infinite;
+}
+.root[data-m="alarm"] .bob {
+  animation: shake 0.28s linear infinite;
+}
+.root[data-m="sleepy"] .bob {
+  animation-duration: 5.5s;
+}
+.root[data-hop="1"] .hopl {
+  animation: hop 0.55s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.eyei {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transition: transform 0.12s ease;
+}
+.root[data-blink="1"] .eyei {
+  transform: scaleY(0.1);
+}
+.root[data-m="alarm"] .eyei {
+  transform: scale(1.14);
+}
+.root[data-m="alarm"][data-blink="1"] .eyei {
+  transform: scale(1.14, 0.1);
+}
+
+.moHappy,
+.moThinking,
+.moAlarm,
+.moSleepy,
+.moProud {
+  display: none;
+}
+.root[data-m="happy"] .moHappy,
+.root[data-m="thinking"] .moThinking,
+.root[data-m="alarm"] .moAlarm,
+.root[data-m="sleepy"] .moSleepy,
+.root[data-m="proud"] .moProud {
+  display: inline;
+}
+
+.z {
+  animation: float 2.4s ease-in-out infinite;
+}
+.spark {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: twinkle 1.6s ease-in-out infinite;
+}
+.dot {
+  animation: dots 1.4s ease-in-out infinite;
+}
+.dot:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.dot:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-1.5px) rotate(-0.6deg); }
+  75% { transform: translateX(1.5px) rotate(0.6deg); }
+}
+@keyframes hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  20% { transform: translateY(0) scale(1.05, 0.93); }
+  55% { transform: translateY(-22px) scale(0.97, 1.04); }
+  80% { transform: translateY(0) scale(1.04, 0.95); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); opacity: 0.55; }
+  50% { transform: translateY(-6px); opacity: 1; }
+}
+@keyframes twinkle {
+  0%, 100% { transform: scale(0.7) rotate(0); opacity: 0.7; }
+  50% { transform: scale(1.15) rotate(20deg); opacity: 1; }
+}
+@keyframes dots {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bob,
+  .root[data-hop="1"] .hopl,
+  .root[data-m="alarm"] .bob,
+  .z,
+  .spark,
+  .dot {
+    animation: none !important;
+  }
+  .eyei {
+    transition: none;
+  }
+  .root[data-blink="1"] .eyei {
+    transform: none;
+  }
+}

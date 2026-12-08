@@ -388,7 +388,7 @@ All commands accept `--replay` (cache only, no network) and the config file path
 
 ### 9.2 Web review UI (Could, static report is the fallback)
 
-FastAPI backend and a small front end. Screens:
+FastAPI backend (Python) and a Next.js front end in `web/`. Screens:
 
 1. **Upload**: COBOL file, copybooks, seed inputs. Validation errors shown inline (non-COBOL file, missing copybook, malformed records).
 2. **Analysis**: hazard map over the source, unsupported verbs list.
@@ -578,8 +578,19 @@ twinrun/
   eval/                  corpora, scripts, results/ (all runs, incl. failures)
   tests/
   docs/                  limitations, cobol_rt limits, pilot plan
-  web/                   review UI
+  web/                   Next.js review UI and landing page (the real front end)
 ```
+
+### 15.2 Language decision: Python core, no Rust
+
+The backend stays in Python (FastAPI). Rust was considered for speed and rejected for v1:
+
+- Run time is dominated by Gemini calls (seconds each) and by GnuCOBOL and generated-Python subprocesses. A Rust harness would only launch them.
+- The record-by-record diff over thousands of records takes milliseconds in Python.
+- `cobol_rt` is a Python library the generated code imports, so the pipeline is Python end to end.
+- Time to finals is short and the team's fastest path is Python.
+
+Revisit only if profiling shows a hot spot (most likely mutation runs with many mutants). Then replace that one function with a Rust extension (PyO3), not the whole backend.
 
 ### 15.2 Brief compliance matrix
 
