@@ -1,0 +1,89 @@
+"""Execute untrusted programs only inside bounded, network-disabled Docker."""
+
+import json
+import subprocess
+import uuid
+from pathlib import Path
+
+from twinrun.diff import compare_records
+
+
+# The wrapper runs inside the container. No host interpreter executes generated code.
+WRAPPER = r"""
+import json, os, pathlib, resource, shutil, subprocess, sys
+root = pathlib.Path('/work')
+shutil.copytree('/src', root, dirs_exist_ok=True)
+os.chdir(root)
+before = {str(p.relative_to(root)) for p in root.rglob('*') if p.is_file()}
+resource.setrlimit(resource.RLIMIT_FSIZE, (4*1024*1024, 4*1024*1024))
+with open('/work/.stdout','wb') as out, open('/work/.stderr','wb') as err:
+    try:
+        p = subprocess.run(sys.argv[1:], stdout=out, stderr=err, timeout=25)
+        status, code = ('ok' if p.returncode == 0 else 'crash'), p.returncode
+    except subprocess.TimeoutExpired:
+        status, code = 'timeout', None
+coverage = {}
+if pathlib.Path('.coverage').exists():
+    subprocess.run(['python','-m','coverage','json','-o','.coverage.json'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if pathlib.Path('.coverage.json').exists():
+        coverage = json.loads(pathlib.Path('.coverage.json').read_text())
+files = {}
+for p in root.rglob('*'):
+    name = str(p.relative_to(root))
+    if p.is_file() and not p.is_symlink() and name not in before and not name.startswith('.') and not name.startswith('__pycache__') and name != 'oracle':
+        if p.stat().st_size <= 1024*1024:
+            files[name] = p.read_bytes().decode('latin1')
+print(json.dumps({'status':status,'exit_code':code,'stdout':pathlib.Path('.stdout').read_bytes()[:1048576].decode('latin1'),
+                 'stderr':pathlib.Path('.stderr').read_bytes()[:1048576].decode('latin1'),'files':files,'coverage':coverage}))
+"""
+
+
+class Sandbox:
+    def __init__(self, image="twinrun-runtime:local", timeout=30):
+        self.image, self.timeout = image, timeout
+
+    def command(self, directory: Path, args: list[str], name: str) -> list[str]:
+        return [
+            "docker", "run", "--rm", "--name", name, "--network=none",
+            "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+            "--memory=256m", "--memory-swap=256m", "--cpus=1", "--pids-limit=64",
+            "--user=65534:65534", "--tmpfs", "/work:rw,exec,size=32m,mode=1777",
+            "--tmpfs", "/tmp:rw,noexec,size=16m,mode=1777",
+            "--mount", f"type=bind,src={directory.resolve()},dst=/src,readonly",
+            self.image, "python", "-c", WRAPPER, *args,
+        ]
+
+    def run(self, directory: Path, args: list[str]) -> dict:
+        name = "twinrun-" + uuid.uuid4().hex
+        try:
+            process = subprocess.run(self.command(directory, args, name),
+                                     capture_output=True, timeout=self.timeout)
+        except subprocess.TimeoutExpired:
+            subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=10)
+            return {"status": "timeout", "exit_code": None, "stdout": "", "stderr": "timeout", "files": {}}
+        except FileNotFoundError as exc:
+            raise RuntimeError("Docker is required to execute programs safely") from exc
+        if process.returncode != 0:
+            return {"status": "environment_error", "exit_code": process.returncode,
+                    "stdout": "", "stderr": process.stderr.decode(errors="replace")[-4000:], "files": {}}
+        try:
+            return json.loads(process.stdout)
+        except (ValueError, UnicodeDecodeError):
+            return {"status": "environment_error", "exit_code": None,
+                    "stdout": "", "stderr": "Invalid sandbox result", "files": {}}
+
+
+def compare_execution(oracle: dict, python: dict) -> dict:
+    outputs = {"stdout": compare_records(oracle["stdout"].encode("latin1"), python["stdout"].encode("latin1"))}
+    for name in sorted(set(oracle["files"]) | set(python["files"])):
+        left, right = oracle["files"].get(name), python["files"].get(name)
+        outputs[name] = compare_records((left or "").encode("latin1"), (right or "").encode("latin1"))
+        if (left is None) != (right is None):
+            outputs[name]["missing"] = "oracle" if left is None else "python"
+    parity = (oracle["status"] == python["status"] == "ok"
+              and oracle["exit_code"] == python["exit_code"] == 0
+              and all(not item["differences"] and not item.get("missing") for item in outputs.values()))
+    return {"parity": parity, "outputs": outputs,
+            "matched": sum(item["matched"] for item in outputs.values()),
+            "total": sum(item["total"] for item in outputs.values()),
+            "oracle_status": oracle["status"], "python_status": python["status"]}

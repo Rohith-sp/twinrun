@@ -2,7 +2,7 @@
 
 Gemini translates COBOL batch programs to Python. GnuCOBOL runs the original, and the outputs are diffed record by record.
 
-> Status: planning. The design is in [PRD.md](PRD.md). No code yet.
+> Status: early implementation. The web UI is a prototype and the verification pipeline is incomplete. See [status.md](status.md), [decisions.md](decisions.md) and [PRD.md](PRD.md).
 
 Built by Team Quantum Pickels for CODERED'26, Track 01, PS 01: Verified AI Modernization of Legacy Code.
 
