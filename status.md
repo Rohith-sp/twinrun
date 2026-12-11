@@ -12,6 +12,11 @@ Scope expanded by user: complete the PRD pipeline, API and connected review UI o
 - Clearly tracking could not connect to its daemon; this file is the local work ledger for all packages.
 - Restricted runtime image built successfully with Python 3.12.12, GnuCOBOL 3.1.2 and coverage 7.13.0.
 - Runner security/timeout/record tests, corpus/dependency tests and seeded mutation tests ran RED→GREEN.
+- Commit `0937492` pushed to `origin/twinrun-completion`.
+- Gateway/evidence package: cache-only keyless replay, structured-response retries, forced 429, full jitter/Retry-After, token accounting, unknown-price handling, append-only ledger, deterministic trust and sensitive review gates implemented with tests.
+- Latest backend integration run: 114 tests passed including Docker conformance and full source→execution→report test.
+- Frontend package: 8 API/client tests and lint passed in parent verification; child also reported build and 3 fixture-backed browser tests passing. Actual API/browser integration still being checked.
+- Local `.env` credentials became available. A live Gemini structured-response health call succeeded. Initial live translation runs exposed unknown-pricing and source-range validation issues; failures retained in `out/fee/` ledgers, fixes test-driven. A subsequent live run correctly reported a real DISPLAY formatting mismatch rather than passing it.
 
 - Planning: implementation plan in `docs/superpowers/plans/2026-12-12-stages-1-3.md`.
 - Environment: Docker is available; `cobc` and pytest are not installed on the host. Tests use standard-library unittest.
