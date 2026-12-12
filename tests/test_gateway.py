@@ -235,3 +235,16 @@ class GatewayTests(unittest.TestCase):
                         gateway.generate("p")
                     self.assertEqual(json.loads(ledger.path.read_text())["status"], "failed")
                     sleep.assert_not_called()
+
+
+class DailyQuotaTests(unittest.TestCase):
+    def test_per_day_quota_fails_fast_without_retrying(self):
+        from twinrun.gateway import GeminiGateway, QuotaExhausted
+        calls = []
+        def transport(url, headers, payload):
+            calls.append(1)
+            raise QuotaExhausted("Gemini daily quota exhausted (HTTP 429, per-day limit)")
+        gateway = GeminiGateway("k", "gemini-test", transport=transport, attempts=5, base_delay=0)
+        with self.assertRaises(QuotaExhausted):
+            gateway.generate("hi")
+        self.assertEqual(len(calls), 1)

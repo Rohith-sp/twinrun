@@ -30,6 +30,10 @@ class SchemaValidationError(GeminiRequestError):
     """The proposed output does not meet the requested JSON schema."""
 
 
+class QuotaExhausted(GeminiRequestError):
+    """A daily (per-day) quota is spent: retrying before the reset only wastes time."""
+
+
 class CacheMiss(GeminiRequestError):
     """Offline replay has no validated response for this exact request."""
 
@@ -40,6 +44,13 @@ def _transport(url, headers, payload, *, timeout=30):
         with urlopen(request, timeout=timeout) as response:
             return json.load(response)
     except HTTPError as exc:
+        if exc.code == 429:
+            try:
+                body = exc.read(4096).decode("utf-8", "replace")
+            except Exception:
+                body = ""
+            if "PerDay" in body:
+                raise QuotaExhausted("Gemini daily quota exhausted (HTTP 429, per-day limit)") from None
         if exc.code == 429 or 500 <= exc.code <= 599:
             raise GeminiUnavailable(f"Gemini HTTP {exc.code}", status_code=exc.code,
                                     retry_after=exc.headers.get("Retry-After") if exc.headers else None) from None
@@ -239,6 +250,10 @@ class GeminiGateway:
                         temporary = stream.name
                     os.replace(temporary, path)
                 return text
+            except QuotaExhausted:
+                self._record(stage, **common, attempt=attempt + 1, status="failed",
+                             error="QuotaExhausted:HTTP 429 per-day", latency_ms=(time.monotonic() - started) * 1000)
+                raise
             except SchemaValidationError:
                 exhausted = attempt + 1 == self.attempts
                 self._record(stage, **common, attempt=attempt + 1,

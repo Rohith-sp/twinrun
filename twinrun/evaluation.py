@@ -158,6 +158,7 @@ def evaluate(destination: Path, *, replay=False, config_path=None, modules=("m1_
     destination.mkdir(parents=True, exist_ok=True)
     config = json.loads(Path(config_path).read_text()) if config_path else {}
     runs = []
+    quota_spent = False
     for module in modules:
         sample = ROOT / "samples" / module
         manifest = json.loads((sample / "manifest.json").read_text())
@@ -185,6 +186,13 @@ def evaluate(destination: Path, *, replay=False, config_path=None, modules=("m1_
                 row = {"module": module, "config": configuration, "seed": seed, "run_id": run_id,
                        "corpus_sha256": corpus_hash, "run_dir": str(folder)}
                 result = {}
+                if quota_spent:
+                    # Every further live call would fail; keep the row so nothing is hidden.
+                    row.update(status="skipped", error="daily Gemini quota exhausted earlier in this evaluation",
+                               parity_ratio=None)
+                    runs.append(row)
+                    write_json(destination / "runs.json", runs)
+                    continue
                 try:
                     result = pipeline.run(mutation=configuration not in {"B0", "B1"},
                                           repair=configuration in {"B1", "twinrun"}, generate_inputs=False)
@@ -195,6 +203,7 @@ def evaluate(destination: Path, *, replay=False, config_path=None, modules=("m1_
                     # State contains the pipeline's redacted failure, not raw transport details.
                     state = json.loads((folder / "state.json").read_text())
                     row.update(status="failed", error=state.get("error", type(exc).__name__), parity_ratio=None)
+                    quota_spent = quota_spent or "daily quota" in str(row["error"])
                 analysis_path = folder / "analysis.json"
                 ledger_path = folder / "ledger.jsonl"
                 if analysis_path.exists():
