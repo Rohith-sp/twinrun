@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.venv/
+artifacts/
+out/
+.cache/
+*.egg-info/
+.superpowers/
+
+eval/results/

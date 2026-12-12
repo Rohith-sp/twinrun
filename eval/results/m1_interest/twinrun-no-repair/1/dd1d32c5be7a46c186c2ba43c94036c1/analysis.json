@@ -1,0 +1,2756 @@
+{
+  "expanded_source": "      * SPDX-License-Identifier: MIT\n      * Self-written TwinRun reference batch, not an imported benchmark.\n       IDENTIFICATION DIVISION.\n       PROGRAM-ID. INTEREST-BATCH.\n       ENVIRONMENT DIVISION.\n       INPUT-OUTPUT SECTION.\n       FILE-CONTROL.\n           SELECT ACCOUNTS ASSIGN TO \"input.dat\"\n               ORGANIZATION IS LINE SEQUENTIAL\n               FILE STATUS IS INPUT-STATUS.\n           SELECT STATEMENTS ASSIGN TO \"output.dat\"\n               ORGANIZATION IS LINE SEQUENTIAL\n               FILE STATUS IS OUTPUT-STATUS.\n       DATA DIVISION.\n       FILE SECTION.\n       FD ACCOUNTS.\n       01 ACCOUNT-RECORD.\n          05 IN-ID PIC 9(6).\n          05 IN-SIGN PIC X.\n          05 IN-BALANCE PIC 9(5)V99.\n          05 IN-RATE PIC 9V9(4).\n          05 IN-DATE PIC 9(8).\n          05 IN-NAME PIC X(12).\n       FD STATEMENTS.\n       01 STATEMENT-RECORD.\n          05 OUT-ID PIC 9(6).\n          05 OUT-NAME PIC X(8).\n          05 OUT-STATUS PIC X.\n          05 OUT-INTEREST PIC +999.99.\n          05 OUT-BALANCE PIC +99999.99.\n          05 OUT-UNSIGNED PIC 9(3)V99.\n          05 OUT-NEXT-DATE PIC 9(8).\n       WORKING-STORAGE SECTION.\n       01 INPUT-STATUS PIC XX.\n       01 OUTPUT-STATUS PIC XX.\n       01 EOF-FLAG PIC X VALUE \"N\".\n       01 BALANCE-AMOUNT PIC S9(5)V99 COMP-3.\n       01 INTEREST-AMOUNT PIC S9(3)V99 COMP-3.\n       01 NEW-BALANCE PIC S9(5)V99 COMP-3.\n       01 UNSIGNED-INTEREST PIC 9(3)V99.\n       PROCEDURE DIVISION.\n       MAIN.\n           PERFORM OPEN-FILES\n           PERFORM READ-ACCOUNT\n           PERFORM UNTIL EOF-FLAG = \"Y\"\n               PERFORM CALCULATE-STATEMENT\n               PERFORM WRITE-STATEMENT\n               PERFORM READ-ACCOUNT\n           END-PERFORM\n           CLOSE ACCOUNTS STATEMENTS\n           STOP RUN.\n       OPEN-FILES.\n           OPEN INPUT ACCOUNTS\n           IF INPUT-STATUS NOT = \"00\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF\n           OPEN OUTPUT STATEMENTS\n           IF OUTPUT-STATUS NOT = \"00\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.\n       READ-ACCOUNT.\n           READ ACCOUNTS\n               AT END MOVE \"Y\" TO EOF-FLAG\n           END-READ\n           IF INPUT-STATUS NOT = \"00\" AND NOT = \"10\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.\n       CALCULATE-STATEMENT.\n           INITIALIZE STATEMENT-RECORD\n           MOVE IN-ID TO OUT-ID\n           MOVE IN-NAME TO OUT-NAME\n           MOVE \"A\" TO OUT-STATUS\n           MOVE IN-BALANCE TO BALANCE-AMOUNT\n           IF IN-SIGN = \"-\"\n               COMPUTE BALANCE-AMOUNT = 0 - BALANCE-AMOUNT\n           END-IF\n           MOVE ZERO TO INTEREST-AMOUNT\n           COMPUTE INTEREST-AMOUNT ROUNDED =\n               BALANCE-AMOUNT * IN-RATE\n               ON SIZE ERROR MOVE \"O\" TO OUT-STATUS\n           END-COMPUTE\n           MOVE BALANCE-AMOUNT TO NEW-BALANCE\n           COMPUTE NEW-BALANCE = BALANCE-AMOUNT + INTEREST-AMOUNT\n               ON SIZE ERROR MOVE \"B\" TO OUT-STATUS\n           END-COMPUTE\n           MOVE INTEREST-AMOUNT TO UNSIGNED-INTEREST\n           MOVE INTEREST-AMOUNT TO OUT-INTEREST\n           MOVE NEW-BALANCE TO OUT-BALANCE\n           MOVE UNSIGNED-INTEREST TO OUT-UNSIGNED\n           PERFORM ADVANCE-LEGACY-DATE.\n       ADVANCE-LEGACY-DATE.\n      * This legacy rule increments a number, NOT a calendar date.\n      * Preserve its December 32 / February 30 behavior in translation.\n           COMPUTE OUT-NEXT-DATE = IN-DATE + 1\n           IF IN-DATE < 19000101 OR IN-DATE > 20991231\n               MOVE \"D\" TO OUT-STATUS\n           END-IF.\n       WRITE-STATEMENT.\n           WRITE STATEMENT-RECORD\n           IF OUTPUT-STATUS NOT = \"00\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.\n",
+  "source_map": [
+    {
+      "file": "<source>",
+      "line": 1
+    },
+    {
+      "file": "<source>",
+      "line": 2
+    },
+    {
+      "file": "<source>",
+      "line": 3
+    },
+    {
+      "file": "<source>",
+      "line": 4
+    },
+    {
+      "file": "<source>",
+      "line": 5
+    },
+    {
+      "file": "<source>",
+      "line": 6
+    },
+    {
+      "file": "<source>",
+      "line": 7
+    },
+    {
+      "file": "<source>",
+      "line": 8
+    },
+    {
+      "file": "<source>",
+      "line": 9
+    },
+    {
+      "file": "<source>",
+      "line": 10
+    },
+    {
+      "file": "<source>",
+      "line": 11
+    },
+    {
+      "file": "<source>",
+      "line": 12
+    },
+    {
+      "file": "<source>",
+      "line": 13
+    },
+    {
+      "file": "<source>",
+      "line": 14
+    },
+    {
+      "file": "<source>",
+      "line": 15
+    },
+    {
+      "file": "<source>",
+      "line": 16
+    },
+    {
+      "file": "account.cpy",
+      "line": 1
+    },
+    {
+      "file": "account.cpy",
+      "line": 2
+    },
+    {
+      "file": "account.cpy",
+      "line": 3
+    },
+    {
+      "file": "account.cpy",
+      "line": 4
+    },
+    {
+      "file": "account.cpy",
+      "line": 5
+    },
+    {
+      "file": "account.cpy",
+      "line": 6
+    },
+    {
+      "file": "account.cpy",
+      "line": 7
+    },
+    {
+      "file": "<source>",
+      "line": 18
+    },
+    {
+      "file": "statement.cpy",
+      "line": 1
+    },
+    {
+      "file": "statement.cpy",
+      "line": 2
+    },
+    {
+      "file": "statement.cpy",
+      "line": 3
+    },
+    {
+      "file": "statement.cpy",
+      "line": 4
+    },
+    {
+      "file": "statement.cpy",
+      "line": 5
+    },
+    {
+      "file": "statement.cpy",
+      "line": 6
+    },
+    {
+      "file": "statement.cpy",
+      "line": 7
+    },
+    {
+      "file": "statement.cpy",
+      "line": 8
+    },
+    {
+      "file": "<source>",
+      "line": 20
+    },
+    {
+      "file": "<source>",
+      "line": 21
+    },
+    {
+      "file": "<source>",
+      "line": 22
+    },
+    {
+      "file": "<source>",
+      "line": 23
+    },
+    {
+      "file": "<source>",
+      "line": 24
+    },
+    {
+      "file": "<source>",
+      "line": 25
+    },
+    {
+      "file": "<source>",
+      "line": 26
+    },
+    {
+      "file": "<source>",
+      "line": 27
+    },
+    {
+      "file": "<source>",
+      "line": 28
+    },
+    {
+      "file": "<source>",
+      "line": 29
+    },
+    {
+      "file": "<source>",
+      "line": 30
+    },
+    {
+      "file": "<source>",
+      "line": 31
+    },
+    {
+      "file": "<source>",
+      "line": 32
+    },
+    {
+      "file": "<source>",
+      "line": 33
+    },
+    {
+      "file": "<source>",
+      "line": 34
+    },
+    {
+      "file": "<source>",
+      "line": 35
+    },
+    {
+      "file": "<source>",
+      "line": 36
+    },
+    {
+      "file": "<source>",
+      "line": 37
+    },
+    {
+      "file": "<source>",
+      "line": 38
+    },
+    {
+      "file": "<source>",
+      "line": 39
+    },
+    {
+      "file": "<source>",
+      "line": 40
+    },
+    {
+      "file": "<source>",
+      "line": 41
+    },
+    {
+      "file": "<source>",
+      "line": 42
+    },
+    {
+      "file": "<source>",
+      "line": 43
+    },
+    {
+      "file": "<source>",
+      "line": 44
+    },
+    {
+      "file": "<source>",
+      "line": 45
+    },
+    {
+      "file": "<source>",
+      "line": 46
+    },
+    {
+      "file": "<source>",
+      "line": 47
+    },
+    {
+      "file": "<source>",
+      "line": 48
+    },
+    {
+      "file": "<source>",
+      "line": 49
+    },
+    {
+      "file": "<source>",
+      "line": 50
+    },
+    {
+      "file": "<source>",
+      "line": 51
+    },
+    {
+      "file": "<source>",
+      "line": 52
+    },
+    {
+      "file": "<source>",
+      "line": 53
+    },
+    {
+      "file": "<source>",
+      "line": 54
+    },
+    {
+      "file": "<source>",
+      "line": 55
+    },
+    {
+      "file": "<source>",
+      "line": 56
+    },
+    {
+      "file": "<source>",
+      "line": 57
+    },
+    {
+      "file": "<source>",
+      "line": 58
+    },
+    {
+      "file": "<source>",
+      "line": 59
+    },
+    {
+      "file": "<source>",
+      "line": 60
+    },
+    {
+      "file": "<source>",
+      "line": 61
+    },
+    {
+      "file": "<source>",
+      "line": 62
+    },
+    {
+      "file": "<source>",
+      "line": 63
+    },
+    {
+      "file": "<source>",
+      "line": 64
+    },
+    {
+      "file": "<source>",
+      "line": 65
+    },
+    {
+      "file": "<source>",
+      "line": 66
+    },
+    {
+      "file": "<source>",
+      "line": 67
+    },
+    {
+      "file": "<source>",
+      "line": 68
+    },
+    {
+      "file": "<source>",
+      "line": 69
+    },
+    {
+      "file": "<source>",
+      "line": 70
+    },
+    {
+      "file": "<source>",
+      "line": 71
+    },
+    {
+      "file": "<source>",
+      "line": 72
+    },
+    {
+      "file": "<source>",
+      "line": 73
+    },
+    {
+      "file": "<source>",
+      "line": 74
+    },
+    {
+      "file": "<source>",
+      "line": 75
+    },
+    {
+      "file": "<source>",
+      "line": 76
+    },
+    {
+      "file": "<source>",
+      "line": 77
+    },
+    {
+      "file": "<source>",
+      "line": 78
+    },
+    {
+      "file": "<source>",
+      "line": 79
+    },
+    {
+      "file": "<source>",
+      "line": 80
+    },
+    {
+      "file": "<source>",
+      "line": 81
+    },
+    {
+      "file": "<source>",
+      "line": 82
+    },
+    {
+      "file": "<source>",
+      "line": 83
+    },
+    {
+      "file": "<source>",
+      "line": 84
+    },
+    {
+      "file": "<source>",
+      "line": 85
+    },
+    {
+      "file": "<source>",
+      "line": 86
+    },
+    {
+      "file": "<source>",
+      "line": 87
+    },
+    {
+      "file": "<source>",
+      "line": 88
+    },
+    {
+      "file": "<source>",
+      "line": 89
+    },
+    {
+      "file": "<source>",
+      "line": 90
+    },
+    {
+      "file": "<source>",
+      "line": 91
+    },
+    {
+      "file": "<source>",
+      "line": 92
+    },
+    {
+      "file": "<source>",
+      "line": 93
+    }
+  ],
+  "paragraphs": [
+    {
+      "name": "MAIN",
+      "line": 42,
+      "start": 42,
+      "end": 51,
+      "source": "       MAIN.\n           PERFORM OPEN-FILES\n           PERFORM READ-ACCOUNT\n           PERFORM UNTIL EOF-FLAG = \"Y\"\n               PERFORM CALCULATE-STATEMENT\n               PERFORM WRITE-STATEMENT\n               PERFORM READ-ACCOUNT\n           END-PERFORM\n           CLOSE ACCOUNTS STATEMENTS\n           STOP RUN.\n",
+      "reads": [
+        "EOF-FLAG"
+      ],
+      "writes": [
+        "INPUT-STATUS",
+        "OUTPUT-STATUS"
+      ],
+      "unsupported": [],
+      "supported": true
+    },
+    {
+      "name": "OPEN-FILES",
+      "line": 52,
+      "start": 52,
+      "end": 62,
+      "source": "       OPEN-FILES.\n           OPEN INPUT ACCOUNTS\n           IF INPUT-STATUS NOT = \"00\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF\n           OPEN OUTPUT STATEMENTS\n           IF OUTPUT-STATUS NOT = \"00\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.\n",
+      "reads": [
+        "INPUT-STATUS",
+        "OUTPUT-STATUS"
+      ],
+      "writes": [
+        "INPUT-STATUS",
+        "OUTPUT-STATUS",
+        "RETURN-CODE"
+      ],
+      "unsupported": [],
+      "supported": true
+    },
+    {
+      "name": "READ-ACCOUNT",
+      "line": 63,
+      "start": 63,
+      "end": 70,
+      "source": "       READ-ACCOUNT.\n           READ ACCOUNTS\n               AT END MOVE \"Y\" TO EOF-FLAG\n           END-READ\n           IF INPUT-STATUS NOT = \"00\" AND NOT = \"10\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.\n",
+      "reads": [
+        "INPUT-STATUS"
+      ],
+      "writes": [
+        "ACCOUNT-RECORD",
+        "EOF-FLAG",
+        "IN-BALANCE",
+        "IN-DATE",
+        "IN-ID",
+        "IN-NAME",
+        "IN-RATE",
+        "IN-SIGN",
+        "INPUT-STATUS",
+        "RETURN-CODE"
+      ],
+      "unsupported": [],
+      "supported": true
+    },
+    {
+      "name": "CALCULATE-STATEMENT",
+      "line": 71,
+      "start": 71,
+      "end": 93,
+      "source": "       CALCULATE-STATEMENT.\n           INITIALIZE STATEMENT-RECORD\n           MOVE IN-ID TO OUT-ID\n           MOVE IN-NAME TO OUT-NAME\n           MOVE \"A\" TO OUT-STATUS\n           MOVE IN-BALANCE TO BALANCE-AMOUNT\n           IF IN-SIGN = \"-\"\n               COMPUTE BALANCE-AMOUNT = 0 - BALANCE-AMOUNT\n           END-IF\n           MOVE ZERO TO INTEREST-AMOUNT\n           COMPUTE INTEREST-AMOUNT ROUNDED =\n               BALANCE-AMOUNT * IN-RATE\n               ON SIZE ERROR MOVE \"O\" TO OUT-STATUS\n           END-COMPUTE\n           MOVE BALANCE-AMOUNT TO NEW-BALANCE\n           COMPUTE NEW-BALANCE = BALANCE-AMOUNT + INTEREST-AMOUNT\n               ON SIZE ERROR MOVE \"B\" TO OUT-STATUS\n           END-COMPUTE\n           MOVE INTEREST-AMOUNT TO UNSIGNED-INTEREST\n           MOVE INTEREST-AMOUNT TO OUT-INTEREST\n           MOVE NEW-BALANCE TO OUT-BALANCE\n           MOVE UNSIGNED-INTEREST TO OUT-UNSIGNED\n           PERFORM ADVANCE-LEGACY-DATE.\n",
+      "reads": [
+        "BALANCE-AMOUNT",
+        "IN-BALANCE",
+        "IN-ID",
+        "IN-NAME",
+        "IN-RATE",
+        "IN-SIGN",
+        "INTEREST-AMOUNT",
+        "NEW-BALANCE",
+        "UNSIGNED-INTEREST"
+      ],
+      "writes": [
+        "BALANCE-AMOUNT",
+        "INTEREST-AMOUNT",
+        "NEW-BALANCE",
+        "OUT-BALANCE",
+        "OUT-ID",
+        "OUT-INTEREST",
+        "OUT-NAME",
+        "OUT-NEXT-DATE",
+        "OUT-STATUS",
+        "OUT-UNSIGNED",
+        "STATEMENT-RECORD",
+        "UNSIGNED-INTEREST"
+      ],
+      "unsupported": [],
+      "supported": true
+    },
+    {
+      "name": "ADVANCE-LEGACY-DATE",
+      "line": 94,
+      "start": 94,
+      "end": 100,
+      "source": "       ADVANCE-LEGACY-DATE.\n      * This legacy rule increments a number, NOT a calendar date.\n      * Preserve its December 32 / February 30 behavior in translation.\n           COMPUTE OUT-NEXT-DATE = IN-DATE + 1\n           IF IN-DATE < 19000101 OR IN-DATE > 20991231\n               MOVE \"D\" TO OUT-STATUS\n           END-IF.\n",
+      "reads": [
+        "IN-DATE"
+      ],
+      "writes": [
+        "OUT-NEXT-DATE",
+        "OUT-STATUS"
+      ],
+      "unsupported": [],
+      "supported": true
+    },
+    {
+      "name": "WRITE-STATEMENT",
+      "line": 101,
+      "start": 101,
+      "end": 106,
+      "source": "       WRITE-STATEMENT.\n           WRITE STATEMENT-RECORD\n           IF OUTPUT-STATUS NOT = \"00\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.\n",
+      "reads": [
+        "OUT-BALANCE",
+        "OUT-ID",
+        "OUT-INTEREST",
+        "OUT-NAME",
+        "OUT-NEXT-DATE",
+        "OUT-STATUS",
+        "OUT-UNSIGNED",
+        "OUTPUT-STATUS",
+        "STATEMENT-RECORD"
+      ],
+      "writes": [
+        "RETURN-CODE"
+      ],
+      "unsupported": [],
+      "supported": true
+    }
+  ],
+  "hazards": [
+    {
+      "id": "H0001",
+      "kind": "FILE_STATUS",
+      "class": "FILE_STATUS",
+      "line": 10,
+      "line_start": 10,
+      "line_end": 10,
+      "paragraph": null,
+      "reason": "Sequential file status must be checked."
+    },
+    {
+      "id": "H0002",
+      "kind": "FILE_STATUS",
+      "class": "FILE_STATUS",
+      "line": 13,
+      "line_start": 13,
+      "line_end": 13,
+      "paragraph": null,
+      "reason": "Sequential file status must be checked."
+    },
+    {
+      "id": "H0003",
+      "kind": "DATE",
+      "class": "DATE",
+      "line": 22,
+      "line_start": 22,
+      "line_end": 22,
+      "paragraph": null,
+      "reason": "Date-like field requires calendar and format checks."
+    },
+    {
+      "id": "H0004",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 29,
+      "line_start": 29,
+      "line_end": 29,
+      "paragraph": null,
+      "reason": "Signed field requires sign-preserving assignment."
+    },
+    {
+      "id": "H0005",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 30,
+      "line_start": 30,
+      "line_end": 30,
+      "paragraph": null,
+      "reason": "Signed field requires sign-preserving assignment."
+    },
+    {
+      "id": "H0006",
+      "kind": "DATE",
+      "class": "DATE",
+      "line": 32,
+      "line_start": 32,
+      "line_end": 32,
+      "paragraph": null,
+      "reason": "Date-like field requires calendar and format checks."
+    },
+    {
+      "id": "H0007",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 37,
+      "line_start": 37,
+      "line_end": 37,
+      "paragraph": null,
+      "reason": "Signed field requires sign-preserving assignment."
+    },
+    {
+      "id": "H0008",
+      "kind": "PACKED",
+      "class": "PACKED",
+      "line": 37,
+      "line_start": 37,
+      "line_end": 37,
+      "paragraph": null,
+      "reason": "Packed decimal digits and sign nibble require a codec."
+    },
+    {
+      "id": "H0009",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 38,
+      "line_start": 38,
+      "line_end": 38,
+      "paragraph": null,
+      "reason": "Signed field requires sign-preserving assignment."
+    },
+    {
+      "id": "H0010",
+      "kind": "PACKED",
+      "class": "PACKED",
+      "line": 38,
+      "line_start": 38,
+      "line_end": 38,
+      "paragraph": null,
+      "reason": "Packed decimal digits and sign nibble require a codec."
+    },
+    {
+      "id": "H0011",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 39,
+      "line_start": 39,
+      "line_end": 39,
+      "paragraph": null,
+      "reason": "Signed field requires sign-preserving assignment."
+    },
+    {
+      "id": "H0012",
+      "kind": "PACKED",
+      "class": "PACKED",
+      "line": 39,
+      "line_start": 39,
+      "line_end": 39,
+      "paragraph": null,
+      "reason": "Packed decimal digits and sign nibble require a codec."
+    },
+    {
+      "id": "H0013",
+      "kind": "FILE_STATUS",
+      "class": "FILE_STATUS",
+      "line": 50,
+      "line_start": 50,
+      "line_end": 50,
+      "paragraph": "MAIN",
+      "reason": "Sequential I/O status and end-of-file/error paths require checks."
+    },
+    {
+      "id": "H0014",
+      "kind": "FILE_STATUS",
+      "class": "FILE_STATUS",
+      "line": 53,
+      "line_start": 53,
+      "line_end": 53,
+      "paragraph": "OPEN-FILES",
+      "reason": "Sequential I/O status and end-of-file/error paths require checks."
+    },
+    {
+      "id": "H0015",
+      "kind": "FILE_STATUS",
+      "class": "FILE_STATUS",
+      "line": 58,
+      "line_start": 58,
+      "line_end": 58,
+      "paragraph": "OPEN-FILES",
+      "reason": "Sequential I/O status and end-of-file/error paths require checks."
+    },
+    {
+      "id": "H0016",
+      "kind": "FILE_STATUS",
+      "class": "FILE_STATUS",
+      "line": 64,
+      "line_start": 64,
+      "line_end": 64,
+      "paragraph": "READ-ACCOUNT",
+      "reason": "Sequential I/O status and end-of-file/error paths require checks."
+    },
+    {
+      "id": "H0017",
+      "kind": "FILE_STATUS",
+      "class": "FILE_STATUS",
+      "line": 65,
+      "line_start": 65,
+      "line_end": 65,
+      "paragraph": "READ-ACCOUNT",
+      "reason": "Explicit error/end-of-file branch requires parity checks."
+    },
+    {
+      "id": "H0018",
+      "kind": "TRUNC",
+      "class": "TRUNC",
+      "line": 74,
+      "line_start": 74,
+      "line_end": 74,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "MOVE IN-NAME to OUT-NAME may discard characters or digits."
+    },
+    {
+      "id": "H0019",
+      "kind": "TRUNC",
+      "class": "TRUNC",
+      "line": 76,
+      "line_start": 76,
+      "line_end": 76,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "MOVE IN-BALANCE to BALANCE-AMOUNT may discard characters or digits."
+    },
+    {
+      "id": "H0020",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 76,
+      "line_start": 76,
+      "line_end": 76,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "MOVE mixes signs: IN-BALANCE to BALANCE-AMOUNT."
+    },
+    {
+      "id": "H0021",
+      "kind": "PACKED",
+      "class": "PACKED",
+      "line": 76,
+      "line_start": 76,
+      "line_end": 76,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "BALANCE-AMOUNT uses packed decimal."
+    },
+    {
+      "id": "H0022",
+      "kind": "SIZE_ERROR",
+      "class": "SIZE_ERROR",
+      "line": 78,
+      "line_start": 78,
+      "line_end": 78,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "Arithmetic may overflow; preserve receiver on ON SIZE ERROR."
+    },
+    {
+      "id": "H0023",
+      "kind": "TRUNC",
+      "class": "TRUNC",
+      "line": 78,
+      "line_start": 78,
+      "line_end": 78,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "Arithmetic assignment may discard high-order digits or fractional precision."
+    },
+    {
+      "id": "H0024",
+      "kind": "ROUNDED",
+      "class": "ROUNDED",
+      "line": 78,
+      "line_start": 78,
+      "line_end": 78,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "Explicit rounding or implicit decimal truncation differs from Python arithmetic."
+    },
+    {
+      "id": "H0025",
+      "kind": "PACKED",
+      "class": "PACKED",
+      "line": 78,
+      "line_start": 78,
+      "line_end": 78,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "BALANCE-AMOUNT uses packed decimal."
+    },
+    {
+      "id": "H0026",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 78,
+      "line_start": 78,
+      "line_end": 78,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "BALANCE-AMOUNT is signed."
+    },
+    {
+      "id": "H0027",
+      "kind": "PACKED",
+      "class": "PACKED",
+      "line": 80,
+      "line_start": 80,
+      "line_end": 80,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "INTEREST-AMOUNT uses packed decimal."
+    },
+    {
+      "id": "H0028",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 80,
+      "line_start": 80,
+      "line_end": 80,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "INTEREST-AMOUNT is signed."
+    },
+    {
+      "id": "H0029",
+      "kind": "SIZE_ERROR",
+      "class": "SIZE_ERROR",
+      "line": 81,
+      "line_start": 81,
+      "line_end": 81,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "Arithmetic may overflow; preserve receiver on ON SIZE ERROR."
+    },
+    {
+      "id": "H0030",
+      "kind": "TRUNC",
+      "class": "TRUNC",
+      "line": 81,
+      "line_start": 81,
+      "line_end": 81,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "Arithmetic assignment may discard high-order digits or fractional precision."
+    },
+    {
+      "id": "H0031",
+      "kind": "ROUNDED",
+      "class": "ROUNDED",
+      "line": 81,
+      "line_start": 81,
+      "line_end": 81,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "Explicit rounding or implicit decimal truncation differs from Python arithmetic."
+    },
+    {
+      "id": "H0032",
+      "kind": "PACKED",
+      "class": "PACKED",
+      "line": 81,
+      "line_start": 81,
+      "line_end": 81,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "BALANCE-AMOUNT uses packed decimal."
+    },
+    {
+      "id": "H0033",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 81,
+      "line_start": 81,
+      "line_end": 81,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "BALANCE-AMOUNT is signed."
+    },
+    {
+      "id": "H0034",
+      "kind": "SIZE_ERROR",
+      "class": "SIZE_ERROR",
+      "line": 83,
+      "line_start": 83,
+      "line_end": 83,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "Explicit error/end-of-file branch requires parity checks."
+    },
+    {
+      "id": "H0035",
+      "kind": "PACKED",
+      "class": "PACKED",
+      "line": 85,
+      "line_start": 85,
+      "line_end": 85,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "NEW-BALANCE uses packed decimal."
+    },
+    {
+      "id": "H0036",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 85,
+      "line_start": 85,
+      "line_end": 85,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "NEW-BALANCE is signed."
+    },
+    {
+      "id": "H0037",
+      "kind": "SIZE_ERROR",
+      "class": "SIZE_ERROR",
+      "line": 86,
+      "line_start": 86,
+      "line_end": 86,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "Arithmetic may overflow; preserve receiver on ON SIZE ERROR."
+    },
+    {
+      "id": "H0038",
+      "kind": "TRUNC",
+      "class": "TRUNC",
+      "line": 86,
+      "line_start": 86,
+      "line_end": 86,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "Arithmetic assignment may discard high-order digits or fractional precision."
+    },
+    {
+      "id": "H0039",
+      "kind": "ROUNDED",
+      "class": "ROUNDED",
+      "line": 86,
+      "line_start": 86,
+      "line_end": 86,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "Explicit rounding or implicit decimal truncation differs from Python arithmetic."
+    },
+    {
+      "id": "H0040",
+      "kind": "PACKED",
+      "class": "PACKED",
+      "line": 86,
+      "line_start": 86,
+      "line_end": 86,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "NEW-BALANCE uses packed decimal."
+    },
+    {
+      "id": "H0041",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 86,
+      "line_start": 86,
+      "line_end": 86,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "NEW-BALANCE is signed."
+    },
+    {
+      "id": "H0042",
+      "kind": "SIZE_ERROR",
+      "class": "SIZE_ERROR",
+      "line": 87,
+      "line_start": 87,
+      "line_end": 87,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "Explicit error/end-of-file branch requires parity checks."
+    },
+    {
+      "id": "H0043",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 89,
+      "line_start": 89,
+      "line_end": 89,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "MOVE mixes signs: INTEREST-AMOUNT to UNSIGNED-INTEREST."
+    },
+    {
+      "id": "H0044",
+      "kind": "PACKED",
+      "class": "PACKED",
+      "line": 89,
+      "line_start": 89,
+      "line_end": 89,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "INTEREST-AMOUNT uses packed decimal."
+    },
+    {
+      "id": "H0045",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 90,
+      "line_start": 90,
+      "line_end": 90,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "OUT-INTEREST is signed."
+    },
+    {
+      "id": "H0046",
+      "kind": "PACKED",
+      "class": "PACKED",
+      "line": 90,
+      "line_start": 90,
+      "line_end": 90,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "INTEREST-AMOUNT uses packed decimal."
+    },
+    {
+      "id": "H0047",
+      "kind": "PACKED",
+      "class": "PACKED",
+      "line": 91,
+      "line_start": 91,
+      "line_end": 91,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "NEW-BALANCE uses packed decimal."
+    },
+    {
+      "id": "H0048",
+      "kind": "SIGN",
+      "class": "SIGN",
+      "line": 91,
+      "line_start": 91,
+      "line_end": 91,
+      "paragraph": "CALCULATE-STATEMENT",
+      "reason": "NEW-BALANCE is signed."
+    },
+    {
+      "id": "H0049",
+      "kind": "SIZE_ERROR",
+      "class": "SIZE_ERROR",
+      "line": 97,
+      "line_start": 97,
+      "line_end": 97,
+      "paragraph": "ADVANCE-LEGACY-DATE",
+      "reason": "Arithmetic may overflow; preserve receiver on ON SIZE ERROR."
+    },
+    {
+      "id": "H0050",
+      "kind": "TRUNC",
+      "class": "TRUNC",
+      "line": 97,
+      "line_start": 97,
+      "line_end": 97,
+      "paragraph": "ADVANCE-LEGACY-DATE",
+      "reason": "Arithmetic assignment may discard high-order digits or fractional precision."
+    },
+    {
+      "id": "H0051",
+      "kind": "ROUNDED",
+      "class": "ROUNDED",
+      "line": 97,
+      "line_start": 97,
+      "line_end": 97,
+      "paragraph": "ADVANCE-LEGACY-DATE",
+      "reason": "Explicit rounding or implicit decimal truncation differs from Python arithmetic."
+    },
+    {
+      "id": "H0052",
+      "kind": "DATE",
+      "class": "DATE",
+      "line": 97,
+      "line_start": 97,
+      "line_end": 97,
+      "paragraph": "ADVANCE-LEGACY-DATE",
+      "reason": "IN-DATE is date-like."
+    },
+    {
+      "id": "H0053",
+      "kind": "DATE",
+      "class": "DATE",
+      "line": 98,
+      "line_start": 98,
+      "line_end": 98,
+      "paragraph": "ADVANCE-LEGACY-DATE",
+      "reason": "IN-DATE is date-like."
+    },
+    {
+      "id": "H0054",
+      "kind": "FILE_STATUS",
+      "class": "FILE_STATUS",
+      "line": 102,
+      "line_start": 102,
+      "line_end": 102,
+      "paragraph": "WRITE-STATEMENT",
+      "reason": "Sequential I/O status and end-of-file/error paths require checks."
+    }
+  ],
+  "calls": [
+    {
+      "from": "MAIN",
+      "to": "OPEN-FILES",
+      "line": 43
+    },
+    {
+      "from": "MAIN",
+      "to": "READ-ACCOUNT",
+      "line": 44
+    },
+    {
+      "from": "MAIN",
+      "to": "CALCULATE-STATEMENT",
+      "line": 46
+    },
+    {
+      "from": "MAIN",
+      "to": "WRITE-STATEMENT",
+      "line": 47
+    },
+    {
+      "from": "MAIN",
+      "to": "READ-ACCOUNT",
+      "line": 48
+    },
+    {
+      "from": "CALCULATE-STATEMENT",
+      "to": "ADVANCE-LEGACY-DATE",
+      "line": 93
+    }
+  ],
+  "unsupported": [],
+  "data": [
+    {
+      "name": "IN-ID",
+      "line": 18,
+      "level": 5,
+      "pic": "9(6)",
+      "usage": "DISPLAY",
+      "offset": 0,
+      "length": 6,
+      "occurs": 1,
+      "parent": "ACCOUNT-RECORD",
+      "digits": 6,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "IN-SIGN",
+      "line": 19,
+      "level": 5,
+      "pic": "X",
+      "usage": "DISPLAY",
+      "offset": 6,
+      "length": 1,
+      "occurs": 1,
+      "parent": "ACCOUNT-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "IN-BALANCE",
+      "line": 20,
+      "level": 5,
+      "pic": "9(5)V99",
+      "usage": "DISPLAY",
+      "offset": 7,
+      "length": 7,
+      "occurs": 1,
+      "parent": "ACCOUNT-RECORD",
+      "digits": 7,
+      "scale": 2,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "IN-RATE",
+      "line": 21,
+      "level": 5,
+      "pic": "9V9(4)",
+      "usage": "DISPLAY",
+      "offset": 14,
+      "length": 5,
+      "occurs": 1,
+      "parent": "ACCOUNT-RECORD",
+      "digits": 5,
+      "scale": 4,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "IN-DATE",
+      "line": 22,
+      "level": 5,
+      "pic": "9(8)",
+      "usage": "DISPLAY",
+      "offset": 19,
+      "length": 8,
+      "occurs": 1,
+      "parent": "ACCOUNT-RECORD",
+      "digits": 8,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "IN-NAME",
+      "line": 23,
+      "level": 5,
+      "pic": "X(12)",
+      "usage": "DISPLAY",
+      "offset": 27,
+      "length": 12,
+      "occurs": 1,
+      "parent": "ACCOUNT-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "OUT-ID",
+      "line": 26,
+      "level": 5,
+      "pic": "9(6)",
+      "usage": "DISPLAY",
+      "offset": 39,
+      "length": 6,
+      "occurs": 1,
+      "parent": "STATEMENT-RECORD",
+      "digits": 6,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "OUT-NAME",
+      "line": 27,
+      "level": 5,
+      "pic": "X(8)",
+      "usage": "DISPLAY",
+      "offset": 45,
+      "length": 8,
+      "occurs": 1,
+      "parent": "STATEMENT-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "OUT-STATUS",
+      "line": 28,
+      "level": 5,
+      "pic": "X",
+      "usage": "DISPLAY",
+      "offset": 53,
+      "length": 1,
+      "occurs": 1,
+      "parent": "STATEMENT-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "OUT-INTEREST",
+      "line": 29,
+      "level": 5,
+      "pic": "+999.99",
+      "usage": "DISPLAY",
+      "offset": 54,
+      "length": 7,
+      "occurs": 1,
+      "parent": "STATEMENT-RECORD",
+      "digits": 5,
+      "scale": 2,
+      "signed": true,
+      "dimensions": []
+    },
+    {
+      "name": "OUT-BALANCE",
+      "line": 30,
+      "level": 5,
+      "pic": "+99999.99",
+      "usage": "DISPLAY",
+      "offset": 61,
+      "length": 9,
+      "occurs": 1,
+      "parent": "STATEMENT-RECORD",
+      "digits": 7,
+      "scale": 2,
+      "signed": true,
+      "dimensions": []
+    },
+    {
+      "name": "OUT-UNSIGNED",
+      "line": 31,
+      "level": 5,
+      "pic": "9(3)V99",
+      "usage": "DISPLAY",
+      "offset": 70,
+      "length": 5,
+      "occurs": 1,
+      "parent": "STATEMENT-RECORD",
+      "digits": 5,
+      "scale": 2,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "OUT-NEXT-DATE",
+      "line": 32,
+      "level": 5,
+      "pic": "9(8)",
+      "usage": "DISPLAY",
+      "offset": 75,
+      "length": 8,
+      "occurs": 1,
+      "parent": "STATEMENT-RECORD",
+      "digits": 8,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "INPUT-STATUS",
+      "line": 34,
+      "level": 1,
+      "pic": "XX",
+      "usage": "DISPLAY",
+      "offset": 83,
+      "length": 2,
+      "occurs": 1,
+      "parent": null,
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "OUTPUT-STATUS",
+      "line": 35,
+      "level": 1,
+      "pic": "XX",
+      "usage": "DISPLAY",
+      "offset": 85,
+      "length": 2,
+      "occurs": 1,
+      "parent": null,
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "EOF-FLAG",
+      "line": 36,
+      "level": 1,
+      "pic": "X",
+      "usage": "DISPLAY",
+      "offset": 87,
+      "length": 1,
+      "occurs": 1,
+      "parent": null,
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "BALANCE-AMOUNT",
+      "line": 37,
+      "level": 1,
+      "pic": "S9(5)V99",
+      "usage": "COMP-3",
+      "offset": 88,
+      "length": 4,
+      "occurs": 1,
+      "parent": null,
+      "digits": 7,
+      "scale": 2,
+      "signed": true,
+      "dimensions": []
+    },
+    {
+      "name": "INTEREST-AMOUNT",
+      "line": 38,
+      "level": 1,
+      "pic": "S9(3)V99",
+      "usage": "COMP-3",
+      "offset": 92,
+      "length": 3,
+      "occurs": 1,
+      "parent": null,
+      "digits": 5,
+      "scale": 2,
+      "signed": true,
+      "dimensions": []
+    },
+    {
+      "name": "NEW-BALANCE",
+      "line": 39,
+      "level": 1,
+      "pic": "S9(5)V99",
+      "usage": "COMP-3",
+      "offset": 95,
+      "length": 4,
+      "occurs": 1,
+      "parent": null,
+      "digits": 7,
+      "scale": 2,
+      "signed": true,
+      "dimensions": []
+    },
+    {
+      "name": "UNSIGNED-INTEREST",
+      "line": 40,
+      "level": 1,
+      "pic": "9(3)V99",
+      "usage": "DISPLAY",
+      "offset": 99,
+      "length": 5,
+      "occurs": 1,
+      "parent": null,
+      "digits": 5,
+      "scale": 2,
+      "signed": false,
+      "dimensions": []
+    }
+  ],
+  "data_tree": [
+    {
+      "name": "ACCOUNT-RECORD",
+      "line": 17,
+      "level": 1,
+      "pic": null,
+      "usage": "DISPLAY",
+      "offset": 0,
+      "length": 39,
+      "occurs": 1,
+      "parent": null,
+      "children": [
+        {
+          "name": "IN-ID",
+          "line": 18,
+          "level": 5,
+          "pic": "9(6)",
+          "usage": "DISPLAY",
+          "offset": 0,
+          "length": 6,
+          "occurs": 1,
+          "parent": "ACCOUNT-RECORD",
+          "children": [],
+          "digits": 6,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "IN-SIGN",
+          "line": 19,
+          "level": 5,
+          "pic": "X",
+          "usage": "DISPLAY",
+          "offset": 6,
+          "length": 1,
+          "occurs": 1,
+          "parent": "ACCOUNT-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "IN-BALANCE",
+          "line": 20,
+          "level": 5,
+          "pic": "9(5)V99",
+          "usage": "DISPLAY",
+          "offset": 7,
+          "length": 7,
+          "occurs": 1,
+          "parent": "ACCOUNT-RECORD",
+          "children": [],
+          "digits": 7,
+          "scale": 2,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "IN-RATE",
+          "line": 21,
+          "level": 5,
+          "pic": "9V9(4)",
+          "usage": "DISPLAY",
+          "offset": 14,
+          "length": 5,
+          "occurs": 1,
+          "parent": "ACCOUNT-RECORD",
+          "children": [],
+          "digits": 5,
+          "scale": 4,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "IN-DATE",
+          "line": 22,
+          "level": 5,
+          "pic": "9(8)",
+          "usage": "DISPLAY",
+          "offset": 19,
+          "length": 8,
+          "occurs": 1,
+          "parent": "ACCOUNT-RECORD",
+          "children": [],
+          "digits": 8,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "IN-NAME",
+          "line": 23,
+          "level": 5,
+          "pic": "X(12)",
+          "usage": "DISPLAY",
+          "offset": 27,
+          "length": 12,
+          "occurs": 1,
+          "parent": "ACCOUNT-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        }
+      ],
+      "dimensions": []
+    },
+    {
+      "name": "STATEMENT-RECORD",
+      "line": 25,
+      "level": 1,
+      "pic": null,
+      "usage": "DISPLAY",
+      "offset": 39,
+      "length": 44,
+      "occurs": 1,
+      "parent": null,
+      "children": [
+        {
+          "name": "OUT-ID",
+          "line": 26,
+          "level": 5,
+          "pic": "9(6)",
+          "usage": "DISPLAY",
+          "offset": 39,
+          "length": 6,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "children": [],
+          "digits": 6,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "OUT-NAME",
+          "line": 27,
+          "level": 5,
+          "pic": "X(8)",
+          "usage": "DISPLAY",
+          "offset": 45,
+          "length": 8,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "OUT-STATUS",
+          "line": 28,
+          "level": 5,
+          "pic": "X",
+          "usage": "DISPLAY",
+          "offset": 53,
+          "length": 1,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "OUT-INTEREST",
+          "line": 29,
+          "level": 5,
+          "pic": "+999.99",
+          "usage": "DISPLAY",
+          "offset": 54,
+          "length": 7,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "children": [],
+          "digits": 5,
+          "scale": 2,
+          "signed": true,
+          "dimensions": []
+        },
+        {
+          "name": "OUT-BALANCE",
+          "line": 30,
+          "level": 5,
+          "pic": "+99999.99",
+          "usage": "DISPLAY",
+          "offset": 61,
+          "length": 9,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "children": [],
+          "digits": 7,
+          "scale": 2,
+          "signed": true,
+          "dimensions": []
+        },
+        {
+          "name": "OUT-UNSIGNED",
+          "line": 31,
+          "level": 5,
+          "pic": "9(3)V99",
+          "usage": "DISPLAY",
+          "offset": 70,
+          "length": 5,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "children": [],
+          "digits": 5,
+          "scale": 2,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "OUT-NEXT-DATE",
+          "line": 32,
+          "level": 5,
+          "pic": "9(8)",
+          "usage": "DISPLAY",
+          "offset": 75,
+          "length": 8,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "children": [],
+          "digits": 8,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        }
+      ],
+      "dimensions": []
+    },
+    {
+      "name": "INPUT-STATUS",
+      "line": 34,
+      "level": 1,
+      "pic": "XX",
+      "usage": "DISPLAY",
+      "offset": 83,
+      "length": 2,
+      "occurs": 1,
+      "parent": null,
+      "children": [],
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "OUTPUT-STATUS",
+      "line": 35,
+      "level": 1,
+      "pic": "XX",
+      "usage": "DISPLAY",
+      "offset": 85,
+      "length": 2,
+      "occurs": 1,
+      "parent": null,
+      "children": [],
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "EOF-FLAG",
+      "line": 36,
+      "level": 1,
+      "pic": "X",
+      "usage": "DISPLAY",
+      "offset": 87,
+      "length": 1,
+      "occurs": 1,
+      "parent": null,
+      "children": [],
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "BALANCE-AMOUNT",
+      "line": 37,
+      "level": 1,
+      "pic": "S9(5)V99",
+      "usage": "COMP-3",
+      "offset": 88,
+      "length": 4,
+      "occurs": 1,
+      "parent": null,
+      "children": [],
+      "digits": 7,
+      "scale": 2,
+      "signed": true,
+      "dimensions": []
+    },
+    {
+      "name": "INTEREST-AMOUNT",
+      "line": 38,
+      "level": 1,
+      "pic": "S9(3)V99",
+      "usage": "COMP-3",
+      "offset": 92,
+      "length": 3,
+      "occurs": 1,
+      "parent": null,
+      "children": [],
+      "digits": 5,
+      "scale": 2,
+      "signed": true,
+      "dimensions": []
+    },
+    {
+      "name": "NEW-BALANCE",
+      "line": 39,
+      "level": 1,
+      "pic": "S9(5)V99",
+      "usage": "COMP-3",
+      "offset": 95,
+      "length": 4,
+      "occurs": 1,
+      "parent": null,
+      "children": [],
+      "digits": 7,
+      "scale": 2,
+      "signed": true,
+      "dimensions": []
+    },
+    {
+      "name": "UNSIGNED-INTEREST",
+      "line": 40,
+      "level": 1,
+      "pic": "9(3)V99",
+      "usage": "DISPLAY",
+      "offset": 99,
+      "length": 5,
+      "occurs": 1,
+      "parent": null,
+      "children": [],
+      "digits": 5,
+      "scale": 2,
+      "signed": false,
+      "dimensions": []
+    }
+  ],
+  "conditions": [],
+  "fallthrough": [
+    {
+      "from": "OPEN-FILES",
+      "to": "READ-ACCOUNT",
+      "line": 62
+    },
+    {
+      "from": "READ-ACCOUNT",
+      "to": "CALCULATE-STATEMENT",
+      "line": 70
+    },
+    {
+      "from": "CALCULATE-STATEMENT",
+      "to": "ADVANCE-LEGACY-DATE",
+      "line": 93
+    },
+    {
+      "from": "ADVANCE-LEGACY-DATE",
+      "to": "WRITE-STATEMENT",
+      "line": 100
+    }
+  ],
+  "ast": [
+    {
+      "verb": "PERFORM",
+      "line": 43,
+      "line_end": 43,
+      "paragraph": "MAIN",
+      "source": "PERFORM OPEN-FILES",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "PERFORM",
+      "line": 44,
+      "line_end": 44,
+      "paragraph": "MAIN",
+      "source": "PERFORM READ-ACCOUNT",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "PERFORM",
+      "line": 45,
+      "line_end": 45,
+      "paragraph": "MAIN",
+      "source": "PERFORM UNTIL EOF-FLAG = \"Y\"",
+      "reads": [
+        "EOF-FLAG"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "PERFORM",
+      "line": 46,
+      "line_end": 46,
+      "paragraph": "MAIN",
+      "source": "PERFORM CALCULATE-STATEMENT",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "PERFORM",
+      "line": 47,
+      "line_end": 47,
+      "paragraph": "MAIN",
+      "source": "PERFORM WRITE-STATEMENT",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "PERFORM",
+      "line": 48,
+      "line_end": 48,
+      "paragraph": "MAIN",
+      "source": "PERFORM READ-ACCOUNT",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "END-PERFORM",
+      "line": 49,
+      "line_end": 49,
+      "paragraph": "MAIN",
+      "source": "END-PERFORM",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "CLOSE",
+      "line": 50,
+      "line_end": 50,
+      "paragraph": "MAIN",
+      "source": "CLOSE ACCOUNTS STATEMENTS",
+      "reads": [],
+      "writes": [
+        "INPUT-STATUS",
+        "OUTPUT-STATUS"
+      ]
+    },
+    {
+      "verb": "STOP",
+      "line": 51,
+      "line_end": 51,
+      "paragraph": "MAIN",
+      "source": "STOP RUN",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "OPEN",
+      "line": 53,
+      "line_end": 53,
+      "paragraph": "OPEN-FILES",
+      "source": "OPEN INPUT ACCOUNTS",
+      "reads": [],
+      "writes": [
+        "INPUT-STATUS"
+      ]
+    },
+    {
+      "verb": "IF",
+      "line": 54,
+      "line_end": 54,
+      "paragraph": "OPEN-FILES",
+      "source": "IF INPUT-STATUS NOT = \"00\"",
+      "reads": [
+        "INPUT-STATUS"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 55,
+      "line_end": 55,
+      "paragraph": "OPEN-FILES",
+      "source": "MOVE 12 TO RETURN-CODE",
+      "reads": [],
+      "writes": [
+        "RETURN-CODE"
+      ]
+    },
+    {
+      "verb": "STOP",
+      "line": 56,
+      "line_end": 56,
+      "paragraph": "OPEN-FILES",
+      "source": "STOP RUN",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "END-IF",
+      "line": 57,
+      "line_end": 57,
+      "paragraph": "OPEN-FILES",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "OPEN",
+      "line": 58,
+      "line_end": 58,
+      "paragraph": "OPEN-FILES",
+      "source": "OPEN OUTPUT STATEMENTS",
+      "reads": [],
+      "writes": [
+        "OUTPUT-STATUS"
+      ]
+    },
+    {
+      "verb": "IF",
+      "line": 59,
+      "line_end": 59,
+      "paragraph": "OPEN-FILES",
+      "source": "IF OUTPUT-STATUS NOT = \"00\"",
+      "reads": [
+        "OUTPUT-STATUS"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 60,
+      "line_end": 60,
+      "paragraph": "OPEN-FILES",
+      "source": "MOVE 12 TO RETURN-CODE",
+      "reads": [],
+      "writes": [
+        "RETURN-CODE"
+      ]
+    },
+    {
+      "verb": "STOP",
+      "line": 61,
+      "line_end": 61,
+      "paragraph": "OPEN-FILES",
+      "source": "STOP RUN",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "END-IF",
+      "line": 62,
+      "line_end": 62,
+      "paragraph": "OPEN-FILES",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "READ",
+      "line": 64,
+      "line_end": 64,
+      "paragraph": "READ-ACCOUNT",
+      "source": "READ ACCOUNTS",
+      "reads": [],
+      "writes": [
+        "ACCOUNT-RECORD",
+        "IN-BALANCE",
+        "IN-DATE",
+        "IN-ID",
+        "IN-NAME",
+        "IN-RATE",
+        "IN-SIGN",
+        "INPUT-STATUS"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 65,
+      "line_end": 65,
+      "paragraph": "READ-ACCOUNT",
+      "source": "MOVE \"Y\" TO EOF-FLAG",
+      "reads": [],
+      "writes": [
+        "EOF-FLAG"
+      ]
+    },
+    {
+      "verb": "END-READ",
+      "line": 66,
+      "line_end": 66,
+      "paragraph": "READ-ACCOUNT",
+      "source": "END-READ",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "IF",
+      "line": 67,
+      "line_end": 67,
+      "paragraph": "READ-ACCOUNT",
+      "source": "IF INPUT-STATUS NOT = \"00\" AND NOT = \"10\"",
+      "reads": [
+        "INPUT-STATUS"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 68,
+      "line_end": 68,
+      "paragraph": "READ-ACCOUNT",
+      "source": "MOVE 12 TO RETURN-CODE",
+      "reads": [],
+      "writes": [
+        "RETURN-CODE"
+      ]
+    },
+    {
+      "verb": "STOP",
+      "line": 69,
+      "line_end": 69,
+      "paragraph": "READ-ACCOUNT",
+      "source": "STOP RUN",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "END-IF",
+      "line": 70,
+      "line_end": 70,
+      "paragraph": "READ-ACCOUNT",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "INITIALIZE",
+      "line": 72,
+      "line_end": 72,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "INITIALIZE STATEMENT-RECORD",
+      "reads": [],
+      "writes": [
+        "OUT-BALANCE",
+        "OUT-ID",
+        "OUT-INTEREST",
+        "OUT-NAME",
+        "OUT-NEXT-DATE",
+        "OUT-STATUS",
+        "OUT-UNSIGNED",
+        "STATEMENT-RECORD"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 73,
+      "line_end": 73,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "MOVE IN-ID TO OUT-ID",
+      "reads": [
+        "IN-ID"
+      ],
+      "writes": [
+        "OUT-ID"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 74,
+      "line_end": 74,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "MOVE IN-NAME TO OUT-NAME",
+      "reads": [
+        "IN-NAME"
+      ],
+      "writes": [
+        "OUT-NAME"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 75,
+      "line_end": 75,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "MOVE \"A\" TO OUT-STATUS",
+      "reads": [],
+      "writes": [
+        "OUT-STATUS"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 76,
+      "line_end": 76,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "MOVE IN-BALANCE TO BALANCE-AMOUNT",
+      "reads": [
+        "IN-BALANCE"
+      ],
+      "writes": [
+        "BALANCE-AMOUNT"
+      ]
+    },
+    {
+      "verb": "IF",
+      "line": 77,
+      "line_end": 77,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "IF IN-SIGN = \"-\"",
+      "reads": [
+        "IN-SIGN"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "COMPUTE",
+      "line": 78,
+      "line_end": 78,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "COMPUTE BALANCE-AMOUNT = 0 - BALANCE-AMOUNT",
+      "reads": [
+        "BALANCE-AMOUNT"
+      ],
+      "writes": [
+        "BALANCE-AMOUNT"
+      ]
+    },
+    {
+      "verb": "END-IF",
+      "line": 79,
+      "line_end": 79,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 80,
+      "line_end": 80,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "MOVE ZERO TO INTEREST-AMOUNT",
+      "reads": [],
+      "writes": [
+        "INTEREST-AMOUNT"
+      ]
+    },
+    {
+      "verb": "COMPUTE",
+      "line": 81,
+      "line_end": 82,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "COMPUTE INTEREST-AMOUNT ROUNDED = BALANCE-AMOUNT * IN-RATE",
+      "reads": [
+        "BALANCE-AMOUNT",
+        "IN-RATE"
+      ],
+      "writes": [
+        "INTEREST-AMOUNT"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 83,
+      "line_end": 83,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "MOVE \"O\" TO OUT-STATUS",
+      "reads": [],
+      "writes": [
+        "OUT-STATUS"
+      ]
+    },
+    {
+      "verb": "END-COMPUTE",
+      "line": 84,
+      "line_end": 84,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "END-COMPUTE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 85,
+      "line_end": 85,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "MOVE BALANCE-AMOUNT TO NEW-BALANCE",
+      "reads": [
+        "BALANCE-AMOUNT"
+      ],
+      "writes": [
+        "NEW-BALANCE"
+      ]
+    },
+    {
+      "verb": "COMPUTE",
+      "line": 86,
+      "line_end": 86,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "COMPUTE NEW-BALANCE = BALANCE-AMOUNT + INTEREST-AMOUNT",
+      "reads": [
+        "BALANCE-AMOUNT",
+        "INTEREST-AMOUNT"
+      ],
+      "writes": [
+        "NEW-BALANCE"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 87,
+      "line_end": 87,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "MOVE \"B\" TO OUT-STATUS",
+      "reads": [],
+      "writes": [
+        "OUT-STATUS"
+      ]
+    },
+    {
+      "verb": "END-COMPUTE",
+      "line": 88,
+      "line_end": 88,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "END-COMPUTE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 89,
+      "line_end": 89,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "MOVE INTEREST-AMOUNT TO UNSIGNED-INTEREST",
+      "reads": [
+        "INTEREST-AMOUNT"
+      ],
+      "writes": [
+        "UNSIGNED-INTEREST"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 90,
+      "line_end": 90,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "MOVE INTEREST-AMOUNT TO OUT-INTEREST",
+      "reads": [
+        "INTEREST-AMOUNT"
+      ],
+      "writes": [
+        "OUT-INTEREST"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 91,
+      "line_end": 91,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "MOVE NEW-BALANCE TO OUT-BALANCE",
+      "reads": [
+        "NEW-BALANCE"
+      ],
+      "writes": [
+        "OUT-BALANCE"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 92,
+      "line_end": 92,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "MOVE UNSIGNED-INTEREST TO OUT-UNSIGNED",
+      "reads": [
+        "UNSIGNED-INTEREST"
+      ],
+      "writes": [
+        "OUT-UNSIGNED"
+      ]
+    },
+    {
+      "verb": "PERFORM",
+      "line": 93,
+      "line_end": 93,
+      "paragraph": "CALCULATE-STATEMENT",
+      "source": "PERFORM ADVANCE-LEGACY-DATE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "COMPUTE",
+      "line": 97,
+      "line_end": 97,
+      "paragraph": "ADVANCE-LEGACY-DATE",
+      "source": "COMPUTE OUT-NEXT-DATE = IN-DATE + 1",
+      "reads": [
+        "IN-DATE"
+      ],
+      "writes": [
+        "OUT-NEXT-DATE"
+      ]
+    },
+    {
+      "verb": "IF",
+      "line": 98,
+      "line_end": 98,
+      "paragraph": "ADVANCE-LEGACY-DATE",
+      "source": "IF IN-DATE < 19000101 OR IN-DATE > 20991231",
+      "reads": [
+        "IN-DATE"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 99,
+      "line_end": 99,
+      "paragraph": "ADVANCE-LEGACY-DATE",
+      "source": "MOVE \"D\" TO OUT-STATUS",
+      "reads": [],
+      "writes": [
+        "OUT-STATUS"
+      ]
+    },
+    {
+      "verb": "END-IF",
+      "line": 100,
+      "line_end": 100,
+      "paragraph": "ADVANCE-LEGACY-DATE",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "WRITE",
+      "line": 102,
+      "line_end": 102,
+      "paragraph": "WRITE-STATEMENT",
+      "source": "WRITE STATEMENT-RECORD",
+      "reads": [
+        "OUT-BALANCE",
+        "OUT-ID",
+        "OUT-INTEREST",
+        "OUT-NAME",
+        "OUT-NEXT-DATE",
+        "OUT-STATUS",
+        "OUT-UNSIGNED",
+        "STATEMENT-RECORD"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "IF",
+      "line": 103,
+      "line_end": 103,
+      "paragraph": "WRITE-STATEMENT",
+      "source": "IF OUTPUT-STATUS NOT = \"00\"",
+      "reads": [
+        "OUTPUT-STATUS"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 104,
+      "line_end": 104,
+      "paragraph": "WRITE-STATEMENT",
+      "source": "MOVE 12 TO RETURN-CODE",
+      "reads": [],
+      "writes": [
+        "RETURN-CODE"
+      ]
+    },
+    {
+      "verb": "STOP",
+      "line": 105,
+      "line_end": 105,
+      "paragraph": "WRITE-STATEMENT",
+      "source": "STOP RUN",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "END-IF",
+      "line": 106,
+      "line_end": 106,
+      "paragraph": "WRITE-STATEMENT",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    }
+  ],
+  "files": [
+    {
+      "name": "ACCOUNTS",
+      "assign": "\"input.dat\"",
+      "organization": "LINE SEQUENTIAL",
+      "status": "INPUT-STATUS",
+      "line": 8,
+      "record": "ACCOUNT-RECORD",
+      "modes": [
+        "INPUT"
+      ],
+      "layout": [
+        {
+          "name": "IN-ID",
+          "line": 18,
+          "level": 5,
+          "pic": "9(6)",
+          "usage": "DISPLAY",
+          "offset": 0,
+          "length": 6,
+          "occurs": 1,
+          "parent": "ACCOUNT-RECORD",
+          "digits": 6,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "IN-SIGN",
+          "line": 19,
+          "level": 5,
+          "pic": "X",
+          "usage": "DISPLAY",
+          "offset": 6,
+          "length": 1,
+          "occurs": 1,
+          "parent": "ACCOUNT-RECORD",
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "IN-BALANCE",
+          "line": 20,
+          "level": 5,
+          "pic": "9(5)V99",
+          "usage": "DISPLAY",
+          "offset": 7,
+          "length": 7,
+          "occurs": 1,
+          "parent": "ACCOUNT-RECORD",
+          "digits": 7,
+          "scale": 2,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "IN-RATE",
+          "line": 21,
+          "level": 5,
+          "pic": "9V9(4)",
+          "usage": "DISPLAY",
+          "offset": 14,
+          "length": 5,
+          "occurs": 1,
+          "parent": "ACCOUNT-RECORD",
+          "digits": 5,
+          "scale": 4,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "IN-DATE",
+          "line": 22,
+          "level": 5,
+          "pic": "9(8)",
+          "usage": "DISPLAY",
+          "offset": 19,
+          "length": 8,
+          "occurs": 1,
+          "parent": "ACCOUNT-RECORD",
+          "digits": 8,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "IN-NAME",
+          "line": 23,
+          "level": 5,
+          "pic": "X(12)",
+          "usage": "DISPLAY",
+          "offset": 27,
+          "length": 12,
+          "occurs": 1,
+          "parent": "ACCOUNT-RECORD",
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        }
+      ],
+      "record_length": 39
+    },
+    {
+      "name": "STATEMENTS",
+      "assign": "\"output.dat\"",
+      "organization": "LINE SEQUENTIAL",
+      "status": "OUTPUT-STATUS",
+      "line": 11,
+      "record": "STATEMENT-RECORD",
+      "modes": [
+        "OUTPUT"
+      ],
+      "layout": [
+        {
+          "name": "OUT-ID",
+          "line": 26,
+          "level": 5,
+          "pic": "9(6)",
+          "usage": "DISPLAY",
+          "offset": 0,
+          "length": 6,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "digits": 6,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "OUT-NAME",
+          "line": 27,
+          "level": 5,
+          "pic": "X(8)",
+          "usage": "DISPLAY",
+          "offset": 6,
+          "length": 8,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "OUT-STATUS",
+          "line": 28,
+          "level": 5,
+          "pic": "X",
+          "usage": "DISPLAY",
+          "offset": 14,
+          "length": 1,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "OUT-INTEREST",
+          "line": 29,
+          "level": 5,
+          "pic": "+999.99",
+          "usage": "DISPLAY",
+          "offset": 15,
+          "length": 7,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "digits": 5,
+          "scale": 2,
+          "signed": true,
+          "dimensions": []
+        },
+        {
+          "name": "OUT-BALANCE",
+          "line": 30,
+          "level": 5,
+          "pic": "+99999.99",
+          "usage": "DISPLAY",
+          "offset": 22,
+          "length": 9,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "digits": 7,
+          "scale": 2,
+          "signed": true,
+          "dimensions": []
+        },
+        {
+          "name": "OUT-UNSIGNED",
+          "line": 31,
+          "level": 5,
+          "pic": "9(3)V99",
+          "usage": "DISPLAY",
+          "offset": 31,
+          "length": 5,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "digits": 5,
+          "scale": 2,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "OUT-NEXT-DATE",
+          "line": 32,
+          "level": 5,
+          "pic": "9(8)",
+          "usage": "DISPLAY",
+          "offset": 36,
+          "length": 8,
+          "occurs": 1,
+          "parent": "STATEMENT-RECORD",
+          "digits": 8,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        }
+      ],
+      "record_length": 44
+    }
+  ],
+  "layout_complete": true,
+  "input_layouts": {
+    "input.dat": [
+      {
+        "name": "IN-ID",
+        "line": 18,
+        "level": 5,
+        "pic": "9(6)",
+        "usage": "DISPLAY",
+        "offset": 0,
+        "length": 6,
+        "occurs": 1,
+        "parent": "ACCOUNT-RECORD",
+        "digits": 6,
+        "scale": 0,
+        "signed": false,
+        "dimensions": []
+      },
+      {
+        "name": "IN-SIGN",
+        "line": 19,
+        "level": 5,
+        "pic": "X",
+        "usage": "DISPLAY",
+        "offset": 6,
+        "length": 1,
+        "occurs": 1,
+        "parent": "ACCOUNT-RECORD",
+        "digits": 0,
+        "scale": 0,
+        "signed": false,
+        "dimensions": []
+      },
+      {
+        "name": "IN-BALANCE",
+        "line": 20,
+        "level": 5,
+        "pic": "9(5)V99",
+        "usage": "DISPLAY",
+        "offset": 7,
+        "length": 7,
+        "occurs": 1,
+        "parent": "ACCOUNT-RECORD",
+        "digits": 7,
+        "scale": 2,
+        "signed": false,
+        "dimensions": []
+      },
+      {
+        "name": "IN-RATE",
+        "line": 21,
+        "level": 5,
+        "pic": "9V9(4)",
+        "usage": "DISPLAY",
+        "offset": 14,
+        "length": 5,
+        "occurs": 1,
+        "parent": "ACCOUNT-RECORD",
+        "digits": 5,
+        "scale": 4,
+        "signed": false,
+        "dimensions": []
+      },
+      {
+        "name": "IN-DATE",
+        "line": 22,
+        "level": 5,
+        "pic": "9(8)",
+        "usage": "DISPLAY",
+        "offset": 19,
+        "length": 8,
+        "occurs": 1,
+        "parent": "ACCOUNT-RECORD",
+        "digits": 8,
+        "scale": 0,
+        "signed": false,
+        "dimensions": []
+      },
+      {
+        "name": "IN-NAME",
+        "line": 23,
+        "level": 5,
+        "pic": "X(12)",
+        "usage": "DISPLAY",
+        "offset": 27,
+        "length": 12,
+        "occurs": 1,
+        "parent": "ACCOUNT-RECORD",
+        "digits": 0,
+        "scale": 0,
+        "signed": false,
+        "dimensions": []
+      }
+    ]
+  }
+}

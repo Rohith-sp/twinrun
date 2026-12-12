@@ -1,102 +1,70 @@
 "use client";
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Stepper from "@/components/flow/Stepper";
-import { analyze, useSource } from "@/lib/flow";
+import { useSource } from "@/lib/flow";
+import { api, errorMessage, payloadFor } from "@/lib/api";
 import s from "@/components/flow/flow.module.css";
+
+type Analysis = {
+  expanded_source: string;
+  paragraphs: { name: string; start: number; end: number; reads: string[]; writes: string[] }[];
+  hazards: { id: string; kind: string; line: number; reason?: string; paragraph?: string }[];
+  unsupported: { construct: string; line: number; reason?: string }[];
+  calls: unknown[]; data: unknown[]; files: unknown[]; source_map: unknown[];
+};
 
 export default function AnalyzePage() {
   const src = useSource();
-  const result = useMemo(() => (src ? analyze(src.text) : null), [src]);
-
-  if (src === undefined) return <><Stepper current={1} /><main className={s.page} /></>;
-  if (!src || !result) {
-    return (
-      <>
-        <Stepper current={1} />
-        <main className={s.page}>
-          <div className={s.head}><h1>Nothing to analyze yet</h1><p>Upload a program or load the sample first.</p></div>
-          <div className={s.actions}><Link className="btn" href="/upload">Go to upload</Link></div>
-        </main>
-      </>
-    );
-  }
-  if ("error" in result) {
-    return (
-      <>
-        <Stepper current={1} />
-        <main className={s.page}>
-          <div className={s.head}><h1>{src.name}</h1></div>
-          <p className={s.err} role="alert">{result.error}</p>
-          <div className={s.actions}><Link className="btn" href="/upload">Upload another file</Link></div>
-        </main>
-      </>
-    );
-  }
-
-  const lines = src.text.split(/\r?\n/);
-  const hz = new Set<number>([...result.dataHazards.map((h) => h.line), ...result.paragraphs.flatMap((p) => p.hazards.map((h) => h.line))]);
-  const total = result.paragraphs.reduce((n, p) => n + p.hazards.length, 0) + result.dataHazards.length;
-
-  return (
-    <>
-      <Stepper current={1} />
-      <main className={s.page}>
-        <div className={s.head}>
-          <h1>Analysis of {src.name}</h1>
-          <p>Static pass only: no model and no run. Hazards are pattern matches that tell the translator and the diff what to watch. They are hints, not verdicts.</p>
-        </div>
-
+  const [result, setResult] = useState<Analysis | null>(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!src) return;
+    const controller = new AbortController();
+    Promise.resolve().then(() => api<Analysis>("/analyze", { method: "POST", body: JSON.stringify(payloadFor(src)), signal: controller.signal }))
+      .then(setResult).catch((error) => { if (!controller.signal.aborted) setError(errorMessage(error)); });
+    return () => controller.abort();
+  }, [src, attempt]);
+  const lines = (result?.expanded_source || src?.text || "").split(/\r?\n/);
+  return <>
+    <Stepper current={1} />
+    <main className={s.page}>
+      <div className={s.head}>
+        <h1>{src ? `Analysis of ${src.name}` : src === undefined ? "Loading program…" : "Nothing to analyze yet"}</h1>
+        <p>{src ? "Server analysis expands copybooks and identifies paragraph boundaries, data layout, calls, hazards, and unsupported constructs. These are review hints, not proof of parity." : "Upload a program or load the public sample first."}</p>
+      </div>
+      {!src && src !== undefined && <Link className="btn" href="/upload">Go to upload</Link>}
+      {src && !result && !error && <p role="status">Analyzing source on the server…</p>}
+      {error && <><p className={s.err} role="alert">{error}</p><div className={s.actions}><button type="button" className="btn" onClick={() => { setError(""); setAttempt(attempt + 1); }}>Retry analysis</button><Link className="btn ghost" href="/upload">Change files</Link></div></>}
+      {result && <>
         <div className={s.stats}>
-          <div className={s.stat}><b>{result.lines}</b><span>lines</span></div>
+          <div className={s.stat}><b>{lines.length}</b><span>expanded source lines</span></div>
           <div className={s.stat}><b>{result.paragraphs.length}</b><span>paragraphs</span></div>
-          <div className={s.stat}><b>{total}</b><span>hazard hits</span></div>
+          <div className={s.stat}><b>{result.hazards.length}</b><span>hazards</span></div>
           <div className={s.stat}><b>{result.unsupported.length}</b><span>unsupported constructs</span></div>
         </div>
-
-        {result.unsupported.length > 0 && (
-          <p className={s.notice}>Unsupported: {result.unsupported.map((u) => `${u.verb} (line ${u.line})`).join(", ")}. These paragraphs will be flagged for manual handling.</p>
-        )}
-
+        {!!result.unsupported.length && <p className={s.notice}>Unsupported constructs need manual handling: {result.unsupported.map((u) => `${u.construct} at line ${u.line}${u.reason ? ` (${u.reason})` : ""}`).join("; ")}.</p>}
         <div className={s.two}>
           <section className={s.panel}>
-            <h2>Paragraphs</h2>
-            <ul className={s.rows}>
-              {result.paragraphs.map((p) => {
-                const cls = [...new Set(p.hazards.map((h) => h.cls))];
-                return (
-                  <li key={p.name}>
-                    <div><b>{p.name}</b><br /><small>lines {p.start}–{p.end}</small></div>
-                    <div className={s.chips}>{cls.length ? cls.map((c) => <span key={c} className={s.chip}>{c}</span>) : <small>no hazards found</small>}</div>
-                  </li>
-                );
-              })}
-            </ul>
-            {result.dataHazards.length > 0 && (
-              <>
-                <h2>Data division</h2>
-                <ul className={s.rows}>
-                  {result.dataHazards.map((h, i) => (
-                    <li key={i}><div><span className={s.chip}>{h.cls}</span> <small>line {h.line}: {h.reason}</small></div></li>
-                  ))}
-                </ul>
-              </>
-            )}
+            <h2>Paragraphs and hazards</h2>
+            {!result.paragraphs.length && <p className={s.empty}>No paragraphs found. Check the source format before running.</p>}
+            <ul className={s.rows}>{result.paragraphs.map((p) => <li key={p.name}>
+              <div><b>{p.name}</b><br /><small>lines {p.start}–{p.end}</small><br /><small>Reads: {p.reads?.join(", ") || "none"} · Writes: {p.writes?.join(", ") || "none"}</small></div>
+              <div className={s.chips}>{result.hazards.filter((h) => h.paragraph === p.name).map((h) => <span className={s.chip} key={h.id} title={h.reason}>{h.kind} · {h.line}</span>)}</div>
+            </li>)}</ul>
+            <details className={s.details}><summary>All hazards ({result.hazards.length})</summary><pre className={s.json}>{JSON.stringify(result.hazards, null, 2)}</pre></details>
+            <details className={s.details}><summary>Call graph</summary><pre className={s.json}>{JSON.stringify(result.calls, null, 2)}</pre></details>
+            <details className={s.details}><summary>Data layout and file declarations</summary><pre className={s.json}>{JSON.stringify({ data: result.data, files: result.files }, null, 2)}</pre></details>
+            <details className={s.details}><summary>Expanded source map</summary><pre className={s.json}>{JSON.stringify(result.source_map, null, 2)}</pre></details>
           </section>
-
           <div className={s.code}>
-            <div className={s.codeHead}><span>Source</span><span>hazard lines highlighted</span></div>
-            <pre className={s.codeBody}>
-              {lines.map((l, i) => <div key={i} className={s.ln} data-hz={hz.has(i + 1) || undefined}><i>{i + 1}</i><span>{l}</span></div>)}
-            </pre>
+            <div className={s.codeHead}><span>Expanded source</span><span>hazard lines highlighted</span></div>
+            <pre className={s.codeBody}>{lines.map((line, i) => <div key={i} className={s.ln} data-hz={result.hazards.some((h) => h.line === i + 1) || undefined}><i>{i + 1}</i><span>{line}</span></div>)}</pre>
           </div>
         </div>
-
-        <div className={s.actions}>
-          <Link className="btn" href="/run">Continue to translate and run</Link>
-          <Link className="btn ghost" href="/upload">Change file</Link>
-        </div>
-      </main>
-    </>
-  );
+        <div className={s.actions}><Link className="btn" href="/run">Continue to translate and run</Link><Link className="btn ghost" href="/upload">Change files</Link></div>
+      </>}
+    </main>
+  </>;
 }

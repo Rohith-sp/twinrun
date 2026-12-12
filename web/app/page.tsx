@@ -55,7 +55,7 @@ export default function Home() {
                   <Link className="btn" href="/upload">Try the tool</Link>
                   <Link className="btn ghost" href="/how">See how it works</Link>
                 </div>
-                <p className={styles.fine}>Sample program, mock data. No upload required.</p>
+                <p className={styles.fine}>Start with the public sample or upload public COBOL. The walkthrough below uses illustrative data.</p>
               </>}
             />
             <ul className={styles.points}>

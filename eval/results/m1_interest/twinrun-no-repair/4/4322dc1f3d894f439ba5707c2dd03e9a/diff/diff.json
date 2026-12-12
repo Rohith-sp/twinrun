@@ -1,0 +1,19 @@
+{
+  "parity": true,
+  "outputs": {
+    "stdout": {
+      "matched": 0,
+      "total": 0,
+      "differences": []
+    },
+    "output.dat": {
+      "matched": 8,
+      "total": 8,
+      "differences": []
+    }
+  },
+  "matched": 8,
+  "total": 8,
+  "oracle_status": "ok",
+  "python_status": "ok"
+}

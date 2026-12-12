@@ -1,0 +1,16 @@
+"""Stable import target for generated programs; see docs/cobol_rt_limits.md."""
+
+from decimal import Decimal
+
+from twinrun.runtime import (
+    Pic, RecordCodec, SequentialFile, add, assign_decimal, compare, compute, decode_packed,
+    divide, encode_packed, move, multiply, parse_pic, subtract, string, unstring,
+    StringResult, UnstringResult, API_REFERENCE, display,
+)
+
+__all__ = [
+    "Pic", "RecordCodec", "SequentialFile", "add", "assign_decimal", "compare", "compute",
+    "decode_packed", "divide", "encode_packed", "move", "multiply", "parse_pic", "subtract",
+    "string", "unstring", "StringResult", "UnstringResult", "API_REFERENCE", "display",
+    "Decimal",
+]

@@ -3,88 +3,61 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Stepper from "@/components/flow/Stepper";
 import Mascot from "@/components/Mascot";
-import { MOCK } from "@/lib/mock";
-import { useSource } from "@/lib/flow";
+import { saveRun, useRunId, useSource } from "@/lib/flow";
+import { api, errorMessage, payloadFor, pollRun, type Run } from "@/lib/api";
 import s from "@/components/flow/flow.module.css";
 
-const PHASES = ["Translate", "Run both", "Diff"] as const;
-const TICK = 700;
-
 export default function RunPage() {
-  const src = useSource();
-  const [tick, setTick] = useState(0);
-  const paras = MOCK.paragraphs;
-  const total = paras.length * PHASES.length;
+  const source = useSource();
+  const id = useRunId();
+  const [run, setRun] = useState<Run | null>(null);
+  const [error, setError] = useState("");
+  const [starting, setStarting] = useState(false);
+  const [replay, setReplay] = useState<boolean | null>(null);
+  const [generate, setGenerate] = useState(true);
+  const [repair, setRepair] = useState(true);
+  const [mutation, setMutation] = useState(true);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (!src || tick >= total) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const id = setTimeout(() => setTick((t) => t + 1), reduce ? 80 : TICK);
-    return () => clearTimeout(id);
-  }, [src, tick, total]);
-
-  if (src === undefined) return <><Stepper current={2} /><main className={s.page} /></>;
-  if (!src) {
-    return (
-      <>
-        <Stepper current={2} />
-        <main className={s.page}>
-          <div className={s.head}><h1>Nothing to run yet</h1><p>Upload a program or load the sample first.</p></div>
-          <div className={s.actions}><Link className="btn" href="/upload">Go to upload</Link></div>
-        </main>
-      </>
-    );
+    if (!id) return;
+    const controller = new AbortController();
+    pollRun(id, setRun, controller.signal).catch((error) => { if (!controller.signal.aborted) setError(errorMessage(error)); });
+    return () => controller.abort();
+  }, [id, retry]);
+  async function start() {
+    if (!source) return;
+    setStarting(true); setError("");
+    try {
+      const queued = await api<{ id: string }>("/runs", { method: "POST", body: JSON.stringify({ ...payloadFor(source), replay: replay ?? source.sample, generate_inputs: generate, repair, mutation }) });
+      setRun(null); saveRun(queued.id);
+    } catch (error) { setError(errorMessage(error)); }
+    finally { setStarting(false); }
   }
-
-  const done = tick >= total;
-  // cell index = paragraph * 3 + phase, processed in phase-major order per paragraph
-  const state = (pi: number, ph: number) => {
-    const idx = pi * PHASES.length + ph;
-    if (idx < tick) return ph === 2 && paras[pi].status === "mismatch" ? "bad" : "done";
-    return idx === tick ? "run" : "todo";
-  };
-  const mism = paras.filter((p) => p.status === "mismatch").length;
-
-  return (
-    <>
-      <Stepper current={2} />
-      <main className={s.page}>
-        <div className={s.head}>
-          <h1>Translate, run both, diff</h1>
-          <p>Each paragraph is translated, then the original and the Python run on the same inputs, then outputs are compared record by record.</p>
+  const active = !!id && (!run || run.status === "queued" || run.status === "running");
+  return <>
+    <Stepper current={2} />
+    <main className={s.page}>
+      <div className={s.head}><h1>Translate, run both, diff</h1><p>{source ? `${source.name}: original COBOL and translated Python execute against the same inputs. Only server-reported results appear here.` : "Upload a program or load the sample first."}</p></div>
+      {source === undefined && <p role="status">Loading program…</p>}
+      {source === null && <Link className="btn" href="/upload">Go to upload</Link>}
+      {source && <section className={s.panel}>
+        <h2>Run configuration</h2>
+        <div className={s.form}>
+          <label className={s.check}><input type="checkbox" checked={replay ?? source.sample} disabled={active} onChange={(e) => setReplay(e.target.checked)} />Replay mode: use recorded sample translation, not a live model</label>
+          <p>Replay still executes both runtimes. Live mode requires a configured model gateway; replay is available only for the bundled sample.</p>
+          <label className={s.check}><input type="checkbox" checked={generate} disabled={active} onChange={(e) => setGenerate(e.target.checked)} />Generate boundary inputs alongside uploaded seeds</label>
+          <label className={s.check}><input type="checkbox" checked={repair} disabled={active} onChange={(e) => setRepair(e.target.checked)} />Attempt bounded repair using failing evidence</label>
+          <label className={s.check}><input type="checkbox" checked={mutation} disabled={active} onChange={(e) => setMutation(e.target.checked)} />Run mutation probes to assess test strength</label>
+          <div className={s.actions}><button type="button" className="btn" disabled={starting || active} onClick={() => void start()}>{starting ? "Submitting run…" : id ? "Start a new run" : "Start run"}</button></div>
         </div>
-        <p className={s.notice}>Backend not connected. This screen replays sample results from mock data{src.sample ? "" : `, not from ${src.name}`}. No model call or GnuCOBOL run happens in this build.</p>
-
-        <div className={s.runTop}>
-          <Mascot character="pie" mood={done ? (mism ? "alarm" : "proud") : "thinking"} size={72} />
-          <div>
-            <p>{done ? `Done. ${mism} of ${paras.length} paragraphs differ and need review.` : `Working on ${paras[Math.min(Math.floor(tick / 3), paras.length - 1)].name}…`}</p>
-            <div className={s.progress} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={tick}><i style={{ width: `${(tick / total) * 100}%` }} /></div>
-          </div>
-        </div>
-
-        <section className={s.panel}>
-          <h2>Paragraphs</h2>
-          <ul className={s.pipe}>
-            {paras.map((p, pi) => (
-              <li key={p.name}>
-                <b>{p.name}</b>
-                <div className={s.cells}>
-                  {PHASES.map((ph, k) => {
-                    const st = state(pi, k);
-                    const label = st === "run" ? "running" : st === "done" ? "done" : st === "bad" ? "differs" : "waiting";
-                    return <span key={ph} className={s.cell} data-s={st}>{ph}: {label}</span>;
-                  })}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <div className={s.actions}>
-          <Link className="btn" href="/review" aria-disabled={!done} style={done ? undefined : { opacity: 0.5, pointerEvents: "none" }}>Open review</Link>
-          {!done && <button type="button" className="btn ghost" onClick={() => setTick(total)}>Skip to results</button>}
-        </div>
-      </main>
-    </>
-  );
+      </section>}
+      {error && <div><p className={s.err} role="alert">{error}</p>{id && run?.status !== "failed" && <button type="button" className="btn ghost" onClick={() => { setError(""); setRetry(retry + 1); }}>Reconnect to run</button>}</div>}
+      {id && <div className={s.runTop}>
+        <Mascot character="pie" mood={run?.status === "failed" ? "alarm" : run?.status === "completed" ? "proud" : "thinking"} size={72} />
+        <div aria-live="polite"><p>{run?.status ?? "Connecting"} · {run?.stage || "Waiting for server"}</p><small>Run {id}</small>{run?.result && <p>{run.result.matched} / {run.result.total} records matched · {run.result.replayed ? "recorded translation replay" : "live translation"}</p>}</div>
+      </div>}
+      {run?.ledger?.length ? <section className={s.panel}><h2>Run ledger</h2><pre className={s.json}>{JSON.stringify(run.ledger, null, 2)}</pre></section> : null}
+      <div className={s.actions}>{run?.status === "completed" && run.result && <Link className="btn" href="/review">Open review</Link>}<Link className="btn ghost" href="/upload">Change files</Link></div>
+    </main>
+  </>;
 }

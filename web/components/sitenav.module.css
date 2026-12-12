@@ -11,6 +11,16 @@
 .link { display: block; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--ink); padding: 8px 12px; border-radius: 8px; }
 .link:hover { background: var(--surface-2); color: var(--blue-deep); }
 .link[aria-current="page"] { color: var(--blue-deep); font-weight: 600; }
+.gh { flex: none; }
 @media (max-width: 760px) {
   .inner { padding: 0 14px; gap: 10px; }
+}
+@media (max-width: 520px) {
+  .inner { gap: 6px; }
+  .logo { font-size: 17px; gap: 6px; flex: none; }
+  .logo svg { width: 23px; height: 23px; }
+  .links { gap: 0; }
+  .links li:first-child { display: none; }
+  .link { font-size: 12px; padding: 8px; }
+  .gh { font-size: 12px; padding: 7px 9px; }
 }
