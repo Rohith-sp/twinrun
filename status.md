@@ -1,8 +1,40 @@
 # Project status
 
-Branch `twinrun-completion`. Work stays in the original checkout; no worktree.
-Clearly's workspace daemon was disconnected for the build, so this file is the
-durable ledger. Nothing was fabricated in Clearly.
+Updated 12 Dec 2026 on branch `fix/review-findings` (after merging
+`twinrun-completion`). This file is the durable status ledger.
+
+## Since the review (branch `fix/review-findings`)
+
+- Generated corpus (deterministic, layout-driven) with a held-out split, on by
+  default in CLI, API and evaluation.
+- Oracle compiles the **original** source with `-I copybooks`; COBOL statement
+  coverage from `-ftraceall`; trust labels use it.
+- Field-level attribution of differences to paragraphs (FAILING = direct writer).
+- Repair learns from training records only, gets expanded source, and passes
+  the translation gates.
+- `twinrun verify` (harness on its own), `make demo` (offline), B1 configuration,
+  coverage-guided Gemini inputs (`--model-inputs`), integer counter arithmetic
+  allowed in translations, review UI shows the new evidence.
+- Evaluation: one shared corpus per module, independent model samples per seed,
+  `request_timeout` 180 s.
+
+### Offline measurement on recorded M1 outputs (no API calls)
+
+| Candidate | Seeds only (8) | Generated corpus (224 train + 72 held-out) |
+|---|---:|---:|
+| B0 recorded one-shot Gemini | 8/8 | 285/296 (train 217/224, held-out 68/72) |
+| TwinRun recorded `cobol_rt` translation | 8/8 | 296/296 |
+
+COBOL statement coverage under the generated corpus: 38/46. The 8 unexecuted
+statements are file-open, read and write error paths that input data can't
+reach. Regression test: `tests/test_m1_regression.py`.
+
+### Pending (needs a Gemini key)
+
+- Re-run `make eval` live: B0/B1/TwinRun/no-repair × 5 samples on M1, then M2
+  with the longer request timeout.
+- Measure `--model-inputs` coverage gain on M2.
+- Replace the superseded table below with the new results.
 
 ## Completed
 
@@ -56,7 +88,10 @@ and M2. Results are retained in `eval/results/` (`runs.json`, `runs.csv`,
 
 <!-- EVAL_RESULTS -->
 
-### Measured results (`GEMINI_MODEL=gemini-3.5-flash`)
+### Superseded results (`GEMINI_MODEL=gemini-3.5-flash`, before the review fixes)
+
+> Superseded: these runs used only the 8 seed records, one cached model reply
+> replayed for all five seeds, and Python-side coverage. Kept for the record.
 
 | Module | Config | Runs | Failures | Best parity | Worst | Median |
 |---|---|---:|---:|---:|---:|---:|
