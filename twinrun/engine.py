@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -30,6 +31,15 @@ def write_json(path: Path, data):
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(json.dumps(data, indent=2, default=str) + "\n")
     temporary.replace(path)
+
+
+def runtime_reference(analysis: dict) -> str:
+    """API text for the prompt; helpers only some programs need are added on demand so
+    other programs keep their exact prompt (and replay-cache identity)."""
+    from cobol_rt import API_REFERENCE, NUMERIC_API_NOTE
+    uses_class_test = any(re.search(r"\b(?:NOT\s+)?NUMERIC\b", node.get("source", ""), re.I)
+                          for node in analysis.get("ast", []))
+    return API_REFERENCE + ("\n" + NUMERIC_API_NOTE if uses_class_test else "")
 
 
 def function_name(paragraph: str) -> str:
@@ -331,8 +341,7 @@ class Pipeline:
                               "assumptions": response.get("assumptions", []), "python": self.code}
                              for p in self.analysis["paragraphs"]]
         else:
-            from cobol_rt import API_REFERENCE
-            runtime_api = API_REFERENCE
+            runtime_api = runtime_reference(self.analysis)
             translated = {}
             file_meta = [{"assign": f["assign"].strip("\"'"), "organization": f.get("organization"),
                           "record": f.get("record"), "record_length": f.get("record_length")}
@@ -668,7 +677,6 @@ class Pipeline:
         never shown and only enter the final verdict, so special-casing the
         visible records is exposed rather than rewarded.
         """
-        from cobol_rt import API_REFERENCE
         self.event("repair", status="started")
         attempts = max_attempts if max_attempts is not None else self.config["max_repair_attempts"]
         error = ""
@@ -685,7 +693,7 @@ class Pipeline:
                 "Return JSON python/source_lines/assumptions.\n"
                 f"SOURCE (COPY expanded):\n{self.analysis.get('expanded_source', self.source)}\n"
                 f"DATA:\n{json.dumps(self.analysis.get('data', []))}\n"
-                + ("" if self.baseline else f"RUNTIME API:\n{API_REFERENCE}\n")
+                + ("" if self.baseline else f"RUNTIME API:\n{runtime_reference(self.analysis)}\n")
                 + f"PYTHON:\n{self.code}\n"
                 f"FAILING TRAINING EVIDENCE:\n{json.dumps(evidence)}\n"
                 f"ERROR:\n{(self.python or {}).get('stderr', '')}"

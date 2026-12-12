@@ -409,7 +409,8 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
             not re.fullmatch(rf"{_PARA}\.", _mask(text)) and
             not re.match(r"(?:NOT\s+)?(?:ON\s+(?:SIZE ERROR|OVERFLOW)|AT END)\b", _mask(text)) and
             logical and not logical[-1][1].rstrip().endswith(".") and
-            re.match(r"(?:STRING|UNSTRING|COMPUTE|ADD|SUBTRACT|MULTIPLY|DIVIDE)\b", logical[-1][1], re.I))
+            (re.match(r"(?:STRING|UNSTRING|COMPUTE|ADD|SUBTRACT|MULTIPLY|DIVIDE)\b", logical[-1][1], re.I) or
+             (first in {"AND", "OR"} and re.match(r"(?:IF|EVALUATE|WHEN|PERFORM)\b", logical[-1][1], re.I))))
         if operand_continuation:
             origin, prior = logical[-1]
             logical[-1] = origin, prior + " " + text
@@ -485,6 +486,15 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
                 reject(line, f"{verb} {variant}", name)
             else:
                 _validate_statement(body, verb, all_names, line, name, reject)
+            for subject in re.findall(rf"(?<![A-Z0-9-])({_NAME})(?:\s*\([^)]*\))?\s+(?:NOT\s+)?NUMERIC\b", masked):
+                # A group is alphanumeric when every elementary member is a plain PIC X item.
+                members = [definitions[n] for n in _group_members(report["data_tree"], subject) if n in definitions]
+                leaves = [m for m in members if m["pic"]]
+                if (not leaves or any(m["usage"] != "DISPLAY" or m["occurs"] > 1 or
+                                      parse_pic(m["pic"], "DISPLAY").category != "X" for m in leaves)
+                        or any(m["occurs"] > 1 or m.get("redefines") for m in members)):
+                    reject(line, "CLASS CONDITION", name,
+                           "NUMERIC class test is supported only on a PIC X item or a group of PIC X items.")
             if verb == "EVALUATE":
                 evaluate_subjects.append(len(re.split(r"\bALSO\b", masked)))
             elif verb == "WHEN":
@@ -511,7 +521,7 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
                         {"TO", "FROM", "BY", "INTO", "GIVING", "ROUNDED", "ON", "SIZE", "ERROR",
                          "NOT", "AT", "END", "IS", "EQUAL", "GREATER", "LESS", "THAN", "TIMES",
                          "UNTIL", "VARYING", "INPUT", "OUTPUT", "EXTEND", "RUN", "TRUE", "FALSE",
-                         "ZERO", "ZEROS", "ZEROES", "SPACE", "SPACES", "HIGH-VALUES", "LOW-VALUES"})
+                         "ZERO", "ZEROS", "ZEROES", "SPACE", "SPACES", "HIGH-VALUES", "LOW-VALUES", "NUMERIC"})
             keywords |= {"ALSO", "OTHER", "ANY", "THRU", "THROUGH", "DELIMITED", "ALL",
                          "WITH", "POINTER", "OVERFLOW", "DELIMITER", "COUNT", "TALLYING", "IN",
                          "AND", "OR"}
@@ -675,6 +685,22 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
     return report
 
 
+def _group_members(tree, target):
+    """Names of target and everything below it, or an empty set when target is unknown."""
+    for node in tree:
+        if node["name"] == target:
+            stack, names = [node], set()
+            while stack:
+                item = stack.pop()
+                names.add(item["name"])
+                stack.extend(item.get("children", []))
+            return names
+        found = _group_members(node.get("children", []), target)
+        if found:
+            return found
+    return set()
+
+
 def _validate_statement(body, verb, names, line, paragraph, reject):
     """Recognise a deliberately small grammar rather than a verb allowlist."""
     text = " ".join(_QUOTED.sub(" LITERAL ", body.upper()).split())
@@ -682,7 +708,8 @@ def _validate_statement(body, verb, names, line, paragraph, reject):
     atom = rf"(?!(?:AND|OR|NOT|ALSO|WHEN|THRU|THROUGH)(?:\s|$))(?:{identifier}|[+-]?\d+(?:\.\d+)?|LITERAL)"
     expression = rf"{atom}(?:\s*(?:[+*/-]|\*\*)\s*{atom})*"
     comparison = r"(?:IS\s+)?(?:NOT\s+)?(?:=|<>|<=|>=|<|>|EQUAL(?:\s+TO)?|GREATER\s+THAN|LESS\s+THAN)"
-    simple_condition = rf"(?:NOT\s+)?{atom}(?:\s+{comparison}\s+{atom})?"
+    class_test = rf"{identifier}\s+(?:NOT\s+)?NUMERIC"
+    simple_condition = rf"(?:{class_test}|(?:NOT\s+)?{atom}(?:\s+{comparison}\s+{atom})?)"
     condition = rf"{simple_condition}(?:\s+(?:AND|OR)\s+(?:{simple_condition}|{comparison}\s+{atom}))*"
     choice = rf"(?:OTHER|ANY|{condition}(?:\s+(?:THRU|THROUGH)\s+{atom})?)"
     overflow = r"(?:\s+(?:NOT\s+)?ON OVERFLOW)?"

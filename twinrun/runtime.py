@@ -9,7 +9,7 @@ import re
 __all__ = [
     "Pic", "parse_pic", "assign_decimal", "compute", "move", "add", "subtract",
     "multiply", "divide", "encode_packed", "decode_packed", "RecordCodec", "SequentialFile",
-    "string", "unstring", "StringResult", "UnstringResult", "API_REFERENCE", "display", "compare",
+    "string", "unstring", "StringResult", "UnstringResult", "API_REFERENCE", "display", "compare", "is_numeric", "NUMERIC_API_NOTE",
 ]
 
 MAX_NUMERIC_DIGITS = 4096
@@ -191,6 +191,18 @@ def compare(left, right) -> int:
         width = max(len(a), len(b))
         a, b = a.ljust(width), b.ljust(width)
     return -1 if a < b else (1 if a > b else 0)
+
+
+NUMERIC_API_NOTE = (
+    "is_numeric(text) -> bool: COBOL class test 'X IS NUMERIC' for an unsigned PIC X/9 DISPLAY "
+    "field value; True only when text is non-empty and every character is 0-9 "
+    "(spaces, signs and decimal points make it False). 'NOT NUMERIC' is `not is_numeric(x)`."
+)
+
+
+def is_numeric(value) -> bool:
+    text = value.decode("latin-1") if isinstance(value, bytes) else str(value)
+    return bool(text) and all("0" <= ch <= "9" for ch in text)
 
 
 def divide(left, right, target: Pic | str | None = None, *, rounded=False) -> Decimal:

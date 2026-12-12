@@ -114,5 +114,73 @@ class ReadIntoTests(unittest.TestCase):
         self.assertEqual(result["stdout"].split(), ["ABCD", "10"])
 
 
+CLASS_COND = """       IDENTIFICATION DIVISION.
+       PROGRAM-ID. CLS.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  CODE-X PIC XX.
+       01  FLAG-X PIC X.
+       01  NUM-9 PIC 99.
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           MOVE '{value}' TO CODE-X
+           MOVE '9' TO FLAG-X
+           IF  {subject} NOT NUMERIC
+           OR  FLAG-X = '9'
+               DISPLAY 'BAD'
+           ELSE
+               DISPLAY 'GOOD'
+           END-IF
+           STOP RUN.
+"""
+
+
+class ClassConditionTests(unittest.TestCase):
+    def test_multiline_or_and_not_numeric_accepted_on_pic_x(self):
+        report = analyze(CLASS_COND.format(value="12", subject="CODE-X"))
+        self.assertEqual(report["unsupported"], [])
+
+    def test_class_test_on_numeric_item_rejected(self):
+        report = analyze(CLASS_COND.format(value="12", subject="NUM-9"))
+        self.assertIn("CLASS CONDITION", {u["construct"] for u in report["unsupported"]})
+
+    def test_class_test_on_group_of_pic_x(self):
+        src = CLASS_COND.replace("       01  FLAG-X PIC X.", "       01  FLAG-X PIC X.\n       01  GRP.\n           05 G1 PIC X.\n           05 G2 PIC X.")
+        self.assertEqual(analyze(src.format(value="12", subject="GRP"))["unsupported"], [])
+        bad = src.replace("05 G2 PIC X.", "05 G2 PIC 9.")
+        self.assertIn("CLASS CONDITION", {u["construct"] for u in analyze(bad.format(value="12", subject="GRP"))["unsupported"]})
+
+    def test_is_numeric_helper(self):
+        from twinrun.runtime import is_numeric
+        self.assertTrue(is_numeric("04"))
+        self.assertFalse(is_numeric("0 "))
+        self.assertFalse(is_numeric(""))
+        self.assertFalse(is_numeric("+1"))
+
+    def test_prompt_reference_only_mentions_is_numeric_when_used(self):
+        from twinrun.engine import runtime_reference
+        used = analyze(CLASS_COND.format(value="12", subject="CODE-X"))
+        plain = analyze(program("       MAIN-PARA.\n           STOP RUN.\n"))
+        self.assertIn("is_numeric", runtime_reference(used))
+        from cobol_rt import API_REFERENCE
+        self.assertEqual(runtime_reference(plain), API_REFERENCE)
+
+    @unittest.skipUnless(os.environ.get("TWINRUN_INTEGRATION") == "1", "Docker runtime required")
+    def test_class_condition_matches_gnucobol(self):
+        from tests.test_conformance import COMPILE_RUN
+        from twinrun.runner import Sandbox
+        from twinrun.runtime import is_numeric
+        for value in ("12", "1 ", "A1", "  ", "-1", "00"):
+            src = CLASS_COND.format(value=value, subject="CODE-X").replace("FLAG-X = '9'", "FLAG-X = '1'")
+            with tempfile.TemporaryDirectory() as directory:
+                work = Path(directory)
+                work.chmod(0o755)
+                (work / "copybooks").mkdir()
+                (work / "program.cbl").write_text(src)
+                result = Sandbox().run(work, ["python", "-c", COMPILE_RUN])
+            self.assertEqual(result["status"], "ok", result)
+            self.assertEqual(result["stdout"].strip(), "GOOD" if is_numeric(value) else "BAD", value)
+
+
 if __name__ == "__main__":
     unittest.main()
