@@ -16,7 +16,7 @@ _NAME = r"[A-Z][A-Z0-9-]*"
 _PARA = r"(?=[A-Z0-9-]*[A-Z])[A-Z0-9][A-Z0-9-]*"
 _LITERAL = r"""'(?:[^']|'')*'|"(?:[^"]|"")*" """
 _QUOTED = re.compile(_LITERAL.strip())
-_TOKEN = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|[A-Za-z][A-Za-z0-9-]*|(?=[A-Za-z0-9-]*[A-Za-z])\d[A-Za-z0-9-]*|[+-]?\d+(?:\.\d+)?|>=|<=|<>|\*\*|[=<>+*/(),.-]""")
+_TOKEN = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|[A-Za-z][A-Za-z0-9-]*|(?=[A-Za-z0-9-]*[A-Za-z])\d[A-Za-z0-9-]*|[+-]?\d+(?:\.\d+)?|>=|<=|<>|\*\*|[=<>+*/(),.:-]""")
 _VERBS = {
     "MOVE", "COMPUTE", "ADD", "SUBTRACT", "MULTIPLY", "DIVIDE", "IF", "ELSE",
     "END-IF", "EVALUATE", "WHEN", "END-EVALUATE", "PERFORM", "END-PERFORM",
@@ -495,6 +495,21 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
                         or any(m["occurs"] > 1 or m.get("redefines") for m in members)):
                     reject(line, "CLASS CONDITION", name,
                            "NUMERIC class test is supported only on a PIC X item or a group of PIC X items.")
+            for subject, start, size in re.findall(rf"(?<![A-Z0-9-])({_NAME})\s*\(\s*(\d+)\s*:\s*(\d+)\s*\)", masked):
+                node = _find_node(report["data_tree"], subject)
+                members = [definitions[n] for n in _group_members(report["data_tree"], subject) if n in definitions]
+                leaves = [m for m in members if m["pic"]]
+                start, size = int(start), int(size)
+                if node is None or not leaves:
+                    reject(line, "REFERENCE MODIFICATION", name, f"{subject} has no known storage.")
+                elif any(m["usage"] != "DISPLAY" or m["signed"] or m["occurs"] > 1 for m in leaves):
+                    reject(line, "REFERENCE MODIFICATION", name,
+                           f"{subject} must be unsigned, non-table DISPLAY storage.")
+                elif (start < 1 or size < 1 or
+                      start + size - 1 > sum(parse_pic(m["pic"], "DISPLAY").length for m in leaves)):
+                    width = sum(parse_pic(m["pic"], "DISPLAY").length for m in leaves)
+                    reject(line, "REFERENCE MODIFICATION", name,
+                           f"{subject}({start}:{size}) is outside its {width}-byte length.")
             if verb == "EVALUATE":
                 evaluate_subjects.append(len(re.split(r"\bALSO\b", masked)))
             elif verb == "WHEN":
@@ -685,6 +700,16 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
     return report
 
 
+def _find_node(tree, target):
+    for node in tree:
+        if node["name"] == target:
+            return node
+        found = _find_node(node.get("children", []), target)
+        if found:
+            return found
+    return None
+
+
 def _group_members(tree, target):
     """Names of target and everything below it, or an empty set when target is unknown."""
     for node in tree:
@@ -704,7 +729,8 @@ def _group_members(tree, target):
 def _validate_statement(body, verb, names, line, paragraph, reject):
     """Recognise a deliberately small grammar rather than a verb allowlist."""
     text = " ".join(_QUOTED.sub(" LITERAL ", body.upper()).split())
-    identifier = rf"{_NAME}(?:\s*\(\s*(?:{_NAME}|\d+)(?:\s*,\s*(?:{_NAME}|\d+))*\s*\))?"
+    identifier = (rf"{_NAME}(?:\s*\(\s*(?:{_NAME}|\d+)(?:\s*,\s*(?:{_NAME}|\d+))*\s*\))?"
+                  r"(?:\s*\(\s*\d+\s*:\s*\d+\s*\))?")
     atom = rf"(?!(?:AND|OR|NOT|ALSO|WHEN|THRU|THROUGH)(?:\s|$))(?:{identifier}|[+-]?\d+(?:\.\d+)?|LITERAL)"
     expression = rf"{atom}(?:\s*(?:[+*/-]|\*\*)\s*{atom})*"
     comparison = r"(?:IS\s+)?(?:NOT\s+)?(?:=|<>|<=|>=|<|>|EQUAL(?:\s+TO)?|GREATER\s+THAN|LESS\s+THAN)"

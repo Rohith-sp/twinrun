@@ -36,10 +36,14 @@ def write_json(path: Path, data):
 def runtime_reference(analysis: dict) -> str:
     """API text for the prompt; helpers only some programs need are added on demand so
     other programs keep their exact prompt (and replay-cache identity)."""
-    from cobol_rt import API_REFERENCE, NUMERIC_API_NOTE
-    uses_class_test = any(re.search(r"\b(?:NOT\s+)?NUMERIC\b", node.get("source", ""), re.I)
-                          for node in analysis.get("ast", []))
-    return API_REFERENCE + ("\n" + NUMERIC_API_NOTE if uses_class_test else "")
+    from cobol_rt import API_REFERENCE, NUMERIC_API_NOTE, REFMOD_API_NOTE
+    sources = [node.get("source", "") for node in analysis.get("ast", [])]
+    notes = []
+    if any(re.search(r"\b(?:NOT\s+)?NUMERIC\b", source, re.I) for source in sources):
+        notes.append(NUMERIC_API_NOTE)
+    if any(re.search(r"\w\s*\(\s*\d+\s*:", source) for source in sources):
+        notes.append(REFMOD_API_NOTE)
+    return "\n".join([API_REFERENCE, *notes])
 
 
 def function_name(paragraph: str) -> str:

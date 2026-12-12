@@ -9,7 +9,7 @@ import re
 __all__ = [
     "Pic", "parse_pic", "assign_decimal", "compute", "move", "add", "subtract",
     "multiply", "divide", "encode_packed", "decode_packed", "RecordCodec", "SequentialFile",
-    "string", "unstring", "StringResult", "UnstringResult", "API_REFERENCE", "display", "compare", "is_numeric", "NUMERIC_API_NOTE",
+    "string", "unstring", "StringResult", "UnstringResult", "API_REFERENCE", "display", "compare", "is_numeric", "NUMERIC_API_NOTE", "splice", "REFMOD_API_NOTE",
 ]
 
 MAX_NUMERIC_DIGITS = 4096
@@ -203,6 +203,22 @@ NUMERIC_API_NOTE = (
 def is_numeric(value) -> bool:
     text = value.decode("latin-1") if isinstance(value, bytes) else str(value)
     return bool(text) and all("0" <= ch <= "9" for ch in text)
+
+
+REFMOD_API_NOTE = (
+    "Reference modification NAME(s:l): a read is text[s-1:s-1+l]. A write is "
+    "splice(text, s, l, value) -> new text: value is MOVE-padded with spaces or truncated to l "
+    "characters and replaces those characters; the rest is unchanged. For a group, text is the "
+    "concatenation of its members' DISPLAY text (numeric members zero-filled digits, see display()); "
+    "rebuild each member from the spliced text. Bounds are fixed literals checked at analysis time."
+)
+
+
+def splice(text, start: int, size: int, value) -> str:
+    text, value = str(text), str(value)
+    if start < 1 or size < 1 or start + size - 1 > len(text):
+        raise ValueError("reference modification outside field")
+    return text[:start - 1] + value[:size].ljust(size) + text[start - 1 + size:]
 
 
 def divide(left, right, target: Pic | str | None = None, *, rounded=False) -> Decimal:

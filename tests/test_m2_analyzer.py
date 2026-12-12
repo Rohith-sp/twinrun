@@ -182,5 +182,62 @@ class ClassConditionTests(unittest.TestCase):
             self.assertEqual(result["stdout"].strip(), "GOOD" if is_numeric(value) else "BAD", value)
 
 
+REFMOD = """       IDENTIFICATION DIVISION.
+       PROGRAM-ID. RMOD.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  CODE-X PIC X(4) VALUE 'ABCD'.
+       01  GRP.
+           05 G1 PIC 9.
+           05 G2 PIC 999.
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           MOVE '9' TO CODE-X({start}:{size})
+           MOVE 'XY' TO CODE-X(3:2)
+           DISPLAY CODE-X
+           MOVE '0000' TO GRP
+           MOVE '7' TO GRP(2:1)
+           DISPLAY GRP
+           STOP RUN.
+"""
+
+
+class ReferenceModificationTests(unittest.TestCase):
+    def test_in_bounds_refmod_accepted(self):
+        self.assertEqual(analyze(REFMOD.format(start=1, size=1))["unsupported"], [])
+
+    def test_out_of_bounds_refmod_rejected(self):
+        for start, size in ((0, 1), (4, 2), (1, 0), (5, 1)):
+            report = analyze(REFMOD.format(start=start, size=size))
+            self.assertIn("REFERENCE MODIFICATION", {u["construct"] for u in report["unsupported"]}, (start, size))
+
+    def test_splice_helper(self):
+        from twinrun.runtime import splice
+        self.assertEqual(splice("ABCD", 2, 2, "Z"), "AZ D")
+        self.assertEqual(splice("ABCD", 1, 1, "XYZ"), "XBCD")
+        with self.assertRaises(ValueError):
+            splice("ABCD", 4, 2, "Q")
+
+    def test_prompt_note_only_when_refmod_used(self):
+        from twinrun.engine import runtime_reference
+        from cobol_rt import API_REFERENCE
+        self.assertIn("splice(", runtime_reference(analyze(REFMOD.format(start=1, size=1))))
+        self.assertEqual(runtime_reference(analyze(program("       MAIN-PARA.\n           STOP RUN.\n"))), API_REFERENCE)
+
+    @unittest.skipUnless(os.environ.get("TWINRUN_INTEGRATION") == "1", "Docker runtime required")
+    def test_refmod_semantics_match_gnucobol(self):
+        from tests.test_conformance import COMPILE_RUN
+        from twinrun.runner import Sandbox
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            work.chmod(0o755)
+            (work / "copybooks").mkdir()
+            (work / "program.cbl").write_text(REFMOD.format(start=1, size=1))
+            result = Sandbox().run(work, ["python", "-c", COMPILE_RUN])
+        self.assertEqual(result["status"], "ok", result)
+        # '9' fills CODE-X(1:1); MOVE pads/truncates like splice().
+        self.assertEqual(result["stdout"].split(), ["9BXY", "0700"])
+
+
 if __name__ == "__main__":
     unittest.main()
