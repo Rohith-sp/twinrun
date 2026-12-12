@@ -49,7 +49,7 @@ export default function Home() {
               actions={<>
                 <div className={styles.cta}>
                   <Link className="btn" href="/upload">Try the tool</Link>
-                  <Link className="btn ghost" href="/how">See how it works</Link>
+                  <Link className="btn ghost" href="/use">How to use it</Link>
                 </div>
                  <p className={styles.fine}>Start with public COBOL. Explore measured results in the <Link href="/dashboard">dashboard</Link>; the walkthrough below is illustrative.</p>
               </>}
@@ -111,13 +111,12 @@ export default function Home() {
         <ul className={styles.feats}>
           {FEATURES.map((f) => (
             <li key={f.t} className="card">
-              <span className="badge green">Demo</span>
               <h3>{f.t}</h3>
               <p>{f.d}</p>
             </li>
           ))}
         </ul>
-        <p style={{ marginTop: 24 }}><Link href="/how">See the full pipeline</Link></p>
+        <p style={{ marginTop: 24 }}><Link href="/use">How to use the tool</Link> · <Link href="/how">See the full pipeline</Link></p>
       </section>
 
       <section className={`${styles.block} ${styles.wrap}`} id="claims">
@@ -156,7 +155,7 @@ export default function Home() {
         <div className={styles.wrap}>
           <Link className={styles.footerLogo} href="/"><LogoMark />TwinRun</Link>
           <span>COBOL translated, then checked by running both.</span>
-          <nav aria-label="Footer"><Link href="/upload">Tool</Link><a href={GITHUB}>GitHub</a></nav>
+          <nav aria-label="Footer"><Link href="/use">How to use</Link><Link href="/how">How it works</Link><Link href="/upload">Tool</Link><a href={GITHUB}>GitHub</a></nav>
         </div>
       </footer>
     </>

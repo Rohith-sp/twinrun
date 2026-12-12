@@ -16,7 +16,7 @@ test("landing content is immediately readable and its example does not invent pa
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1");
   await expect(page.getByRole("link", { name: "Try the tool", exact: true }).first()).toBeVisible();
   await expect(page.getByLabel("Illustrative rounding difference")).toContainText("COBOL ROUNDED: 0.13");
-  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "How it works" }))
+  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "How to use" }))
     .toHaveCSS("white-space", "nowrap");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

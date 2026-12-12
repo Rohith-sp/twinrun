@@ -1,0 +1,9 @@
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: step; }
+.steps li { display: grid; grid-template-columns: 44px 1fr; gap: 18px; padding: 20px 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); counter-increment: step; }
+.steps li::before { content: counter(step); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--blue-soft); color: var(--blue-deep); font: 600 15px var(--mono); }
+.steps h3 { margin: 2px 0 6px; font-size: 18px; letter-spacing: -.01em; }
+.steps p { margin: 0; color: var(--muted); line-height: 1.55; max-width: 70ch; }
+.steps a { color: var(--blue-deep); }
+.notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.notes li { padding: 14px 16px; border-left: 3px solid var(--blue); background: var(--surface); border-radius: 0 10px 10px 0; line-height: 1.55; }
+@media (max-width: 560px) { .steps li { grid-template-columns: 1fr; gap: 10px; padding: 16px; } }

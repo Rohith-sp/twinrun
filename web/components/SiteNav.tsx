@@ -8,6 +8,7 @@ const GITHUB = "https://github.com/Rohith-sp/twinrun";
 const TOOL = ["/upload", "/analyze", "/run", "/review"];
 const LINKS = [
   { href: "/", label: "Home" },
+  { href: "/use", label: "How to use" },
   { href: "/how", label: "How it works" },
   { href: "/upload", label: "Tool" },
   { href: "/dashboard", label: "Dashboard" },

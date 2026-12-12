@@ -23,6 +23,9 @@ const HAZARDS = [
   ["SIGN", "Sign dropped or flipped on moves"],
   ["DATE", "Two-digit years and calendar handling"],
   ["FILE_STATUS", "Different behaviour on error paths"],
+  ["REDEFINES", "Aliased storage that must share bytes, not separate values"],
+  ["SIZE_ERROR", "ON SIZE ERROR and overflow paths that silently differ"],
+  ["STRING", "STRING / UNSTRING overflow and pointer behaviour"],
 ] as const;
 
 export default function How() {

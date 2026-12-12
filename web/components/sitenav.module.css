@@ -19,7 +19,7 @@
   .logo { font-size: 17px; gap: 6px; flex: none; }
   .logo svg { width: 23px; height: 23px; }
   .links { gap: 0; }
-  .links li:first-child { display: none; }
+  .links li:first-child, .links li:nth-child(3) { display: none; }
   .link { font-size: 12px; padding: 8px; }
   .gh { display: none; }
 }
