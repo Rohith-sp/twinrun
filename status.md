@@ -263,3 +263,35 @@ Rules: re-run `analyze()` after every fix (the list shifts); each accepted const
 - Sandbox scratch is a 32 MB tmpfs; very large programs or outputs fail with a
   clear error but are not supported.
 - Eval evidence has zero recorded tokens for replayed runs; re-run live to refresh.
+
+### Open issues and risks (known, not fixed)
+
+- **Demo data is a subset.** `scripts/build_dashboard_data.py` reads only `eval/live*/runs.json`. The headline replay runs in `eval/results` are not in the dashboard, and their keys (`module.config.seed`) would collide with the live ones. Fix: key them under a separate prefix (for example `replay.`) and show both tables. Until then the Compare grid carries a subset label.
+- **M1 twinrun seed 2** fails in the live data ("numeric arithmetic on COBOL values must use cobol_rt") while `eval/results` shows 5/5 OK for M1. These are different runs (live model versus replay), not a contradiction, but the UI does not reconcile them.
+- **SSRF guard has a DNS-rebinding window** (both `twinrun/api.py` `check_llm_url` and `web/app/llm/models/route.ts`): the host is resolved once for the check and again by the HTTP client. Hosting should add an egress allowlist or pin the resolved address.
+- **The review token gates access, it does not identify the signer.** Reviewer name is free text; there is no per-user auth, and no multi-tenant isolation of runs.
+- **No rate limiting** on `/api/runs`; each run can spend the caller's provider quota or the backend's key.
+- **Per-run keys are held in memory** on the backend for the life of the run; they are never written to disk or logged, but a process dump would contain them.
+- **Playwright**: the default config expects Chromium build 1259; this machine has 1255. Run e2e with a temporary config that sets `executablePath`. `flow.spec.ts` and `real-backend.spec.ts` were not re-run after the latest dashboard edits.
+- **Live view is not streaming.** Python appears when the translate step finishes, not paragraph by paragraph. Streaming needs the backend to expose partial `program.py` or per-paragraph events.
+- **Replay cache will miss** after any analyzer change, because prompts include analyzer output. Rebuild it with a real key after the M2 work.
+
+### Detailed to-do, in order
+
+Needs the team (not code):
+1. Provider key and model name; real price rates for `TWINRUN_PRICE_INPUT_PER_M` and `TWINRUN_PRICE_OUTPUT_PER_M`.
+2. Backend host: Docker VM, build `twinrun-runtime:local`, HTTPS reverse proxy, token and CORS settings (see "Left for the hosting person").
+3. Vercel project (root `web`), `TWINRUN_API_URL`, redeploy.
+4. Submission: official PPT, 7-10 minute video with all members visible, Google Form with repo and demo links.
+5. Decision on M2 scope: ship fail-closed as the honest second case, or do the analyzer work below.
+
+Engineering, after hosting works:
+1. Add `eval/results` to the dashboard under its own key prefix; reconcile the two tables.
+2. M2 analyzer work (plan above). Expected result without the BINARY/REDEFINES overlay: M2 rejected only on the error-path status decoder.
+3. Rate limiting and per-user auth; reviewer identity from auth, not typed text.
+4. Async edit reruns (background job, lock handover, UI polling).
+5. Per-function repair (needs per-record function tracing); `PERFORM THRU`.
+6. Streaming translation view.
+7. Deterministic cached evidence and token counts for replayed runs.
+8. Pin resolved addresses for the LLM base URL check.
+
