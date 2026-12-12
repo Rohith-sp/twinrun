@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import Mascot, { type MascotMood } from "@/components/Mascot";
 import s from "@/app/dashboard/dashboard.module.css";
 import type { Bundle, DemoIndex } from "./types";
 import { STEP_ORDER, jobRC, rcWord, steps, subsetBlocked, type Step, type StepId } from "./steps";
@@ -224,7 +223,6 @@ function JobCard({ bundle, runKey, rc }: { bundle: Bundle; runKey: string; rc: R
       ? `Failed closed at ANALYZE: ${unsupported.length} constructs outside the supported subset (${constructs.slice(0, 4).join(", ")}${constructs.length > 4 ? ", …" : ""}). Nothing was translated.`
       : `Job ended at ${bundle.stage.toUpperCase()}: ${bundle.error ?? "failed"}`
     : res ? `${res.matched}/${res.total} output records identical${res.splits?.holdout ? `, held out ${res.splits.holdout.matched}/${res.splits.holdout.total}` : ""}. ${res.claim}` : `Status ${bundle.status}, at ${bundle.stage}.`;
-  const mood: MascotMood = bundle.status === "running" || bundle.status === "queued" ? "thinking" : rc === 0 ? "proud" : rc === 4 ? "happy" : "alarm";
   return (
     <section className={s.jobCard} aria-label="Job card">
       {([
@@ -234,7 +232,7 @@ function JobCard({ bundle, runKey, rc }: { bundle: Bundle; runKey: string; rc: R
         ["corpus sha256", shortHash(bundle.provenance.corpus_sha256)],
         ["COBOL coverage", res?.cobol_coverage ? `${res.cobol_coverage.covered}/${res.cobol_coverage.total} statements` : "—"],
       ] as [string, string][]).map(([k, v]) => <div key={k} className={s.jobCell}><div className={s.jobKey}>{k}</div><div className={s.jobVal} title={v}>{v}</div></div>)}
-      <div className={s.jobVerdict}><span className={s.verdictPair} aria-hidden="true"><Mascot character="cob" mood={mood} size={48} /><Mascot character="pie" mood={mood} size={48} /></span><RCBadge rc={rc} word /><p>{verdict.length > 260 ? verdict.slice(0, 258) + "…" : verdict}</p></div>
+      <div className={s.jobVerdict}><RCBadge rc={rc} word /><p>{verdict.length > 260 ? verdict.slice(0, 258) + "…" : verdict}</p></div>
     </section>
   );
 }

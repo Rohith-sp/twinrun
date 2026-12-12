@@ -7,7 +7,8 @@ import { api, downloadEvidence, errorMessage, latestDecisions, pollRun, validate
 import s from "@/app/review/review.module.css";
 import f from "@/components/flow/flow.module.css";
 import FlowHead from "@/components/flow/FlowHead";
-import Mascot, { type MascotMood } from "@/components/Mascot";
+import Mascot from "@/components/Mascot";
+import { reviewMoods } from "@/lib/moods";
 import Code from "./Code";
 import TopBar from "./TopBar";
 
@@ -147,7 +148,7 @@ export default function ReviewClient() {
   const decisions = latestDecisions(run?.decisions ?? []);
   const decided = functions.filter((item) => decisions[item.id]).length;
   const complete = functions.length > 0 && decided === functions.length;
-  const mood: MascotMood = run?.status === "failed" || error ? "alarm" : complete ? "proud" : ready ? "happy" : "thinking";
+  const m = reviewMoods({ failed: run?.status === "failed" || !!error, ready, complete, mismatches: fn?.records.mismatched ?? 0 });
   return <div className={s.page}>
     <TopBar complete={complete} onExport={() => void exportPack()} />
     <div className={s.shell}>
@@ -160,7 +161,7 @@ export default function ReviewClient() {
       </aside>
       <main className={s.main}>
         <div className={s.statusRow}>
-          <span className={s.statusPair} aria-hidden="true"><Mascot character="cob" mood={mood} size={56} /><Mascot character="pie" mood={mood} size={56} /></span>
+          <span className={s.statusPair}><Mascot character="cob" mood={m.cob} size={64} decorative />{m.pie && <Mascot character="pie" mood={m.pie} size={64} decorative />}</span>
         <p className={s.reviewStatus} role="status">{live || (ready ? "Review server evidence and record your decisions." : `${run?.status || "Connecting"} · ${run?.stage || "Fetching run"}`)}</p>
         </div>
         {complete && <p className={f.notice}>All {functions.length} functions have a recorded decision. Review complete does not mean every function was accepted or every behavior was tested.</p>}

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Stepper from "@/components/flow/Stepper";
 import FlowHead from "@/components/flow/FlowHead";
+import { runMoods } from "@/lib/moods";
 import { saveRun, useRunId, useSource } from "@/lib/flow";
 import { api, errorMessage, payloadFor, pollRun, type Run } from "@/lib/api";
 import s from "@/components/flow/flow.module.css";
@@ -34,10 +35,11 @@ export default function RunPage() {
     finally { setStarting(false); }
   }
   const active = !!id && (!run || run.status === "queued" || run.status === "running");
+  const m = runMoods({ hasSource: !!source, started: !!id, status: run?.status, error: run?.error, matched: run?.result?.matched, total: run?.result?.total });
   return <>
     <Stepper current={2} />
     <main className={s.page}>
-      <FlowHead title="Translate, run both, diff" cob={run?.status === "failed" ? "alarm" : run?.status === "completed" ? "proud" : id ? "thinking" : source ? "happy" : "sleepy"}><p>{source ? `${source.name}: original COBOL and translated Python execute against the same inputs. Only server-reported results appear here.` : "Upload a program or load the sample first."}</p></FlowHead>
+      <FlowHead title="Translate, run both, diff" cob={m.cob} pie={m.pie}><p>{source ? `${source.name}: original COBOL and translated Python execute against the same inputs. Only server-reported results appear here.` : "Upload a program or load the sample first."}</p></FlowHead>
       {source === undefined && <p role="status">Loading program…</p>}
       {source === null && <Link className="btn" href="/upload">Go to upload</Link>}
       {source && <section className={s.panel}>

@@ -11,6 +11,8 @@ interface MascotProps {
   character: MascotCharacter;
   mood: MascotMood;
   size?: number;
+  /** Hide from assistive tech when the mascot only mirrors adjacent text. */
+  decorative?: boolean;
   className?: string;
 }
 
@@ -355,7 +357,7 @@ function Body({ kind, gid }: { kind: MascotCharacter; gid: string }) {
 }
 
 /* ---------- component ---------- */
-export default function Mascot({ character, mood, size = 160, className }: MascotProps) {
+export default function Mascot({ character, mood, size = 160, className, decorative }: MascotProps) {
   const gid = `tm${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const rootRef = useRef<HTMLSpanElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -419,8 +421,9 @@ export default function Mascot({ character, mood, size = 160, className }: Masco
       ref={rootRef}
       className={className ? `${styles.root} ${className}` : styles.root}
       style={style}
-      role="img"
-      aria-label={label}
+      role={decorative ? undefined : "img"}
+      aria-label={decorative ? undefined : label}
+      aria-hidden={decorative ? true : undefined}
       data-m={mood}
       onPointerEnter={(e) => {
         const m = entryRef.current;

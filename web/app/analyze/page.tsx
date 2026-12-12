@@ -5,6 +5,7 @@ import Stepper from "@/components/flow/Stepper";
 import { useSource } from "@/lib/flow";
 import { api, errorMessage, payloadFor } from "@/lib/api";
 import FlowHead from "@/components/flow/FlowHead";
+import { analyzeMoods } from "@/lib/moods";
 import s from "@/components/flow/flow.module.css";
 
 const LINE_CAP = 400;
@@ -37,8 +38,7 @@ export default function AnalyzePage() {
     <Stepper current={1} />
     <main className={s.page}>
       <FlowHead title={src ? `Analysis of ${src.name}` : src === undefined ? "Loading program…" : "Nothing to analyze yet"}
-        cob={error ? "alarm" : !src ? "sleepy" : !result ? "thinking" : result.unsupported.length ? "alarm" : "happy"}
-        pie={error ? "alarm" : !src ? "sleepy" : !result ? "thinking" : result.unsupported.length ? "thinking" : "happy"}>
+        cob={analyzeMoods({ error: !!error, hasSource: !!src, analyzed: !!result, unsupported: result?.unsupported.length ?? 0 }).cob}>
         <p>{src ? "Server analysis expands copybooks and identifies paragraph boundaries, data layout, calls, hazards, and unsupported constructs. These are review hints, not proof of parity." : "Upload a program or load the public sample first."}</p>
       </FlowHead>
       {!src && src !== undefined && <Link className="btn" href="/upload">Go to upload</Link>}

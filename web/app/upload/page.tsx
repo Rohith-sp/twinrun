@@ -5,6 +5,7 @@ import Stepper from "@/components/flow/Stepper";
 import { MAX_BYTES, saveSource, type Source } from "@/lib/flow";
 import { api, errorMessage, readFiles, type Sample } from "@/lib/api";
 import FlowHead from "@/components/flow/FlowHead";
+import { uploadMoods } from "@/lib/moods";
 import s from "@/components/flow/flow.module.css";
 
 export default function UploadPage() {
@@ -60,7 +61,7 @@ export default function UploadPage() {
     <>
       <Stepper current={0} />
       <main className={s.page}>
-        <FlowHead title="Upload a COBOL program" cob={err ? "alarm" : src ? "happy" : "sleepy"} pie={err ? "alarm" : src ? "happy" : "sleepy"}>
+        <FlowHead title="Upload a COBOL program" cob={uploadMoods({ error: !!err, loaded: !!src }).cob}>
           <p>One fixed-format batch program, up to 1 MB per file. Add its copybooks and seed inputs. Analysis and execution run on the TwinRun server.</p>
           <p className={s.connection} role="status">{health}</p>
         </FlowHead>
