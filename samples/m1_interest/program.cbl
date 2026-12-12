@@ -79,8 +79,8 @@
            MOVE UNSIGNED-INTEREST TO OUT-UNSIGNED
            PERFORM ADVANCE-LEGACY-DATE.
        ADVANCE-LEGACY-DATE.
-      * This legacy rule increments a number, NOT a calendar date.
-      * Preserve its December 32 / February 30 behavior in translation.
+      * Next statement date.
+      *
            COMPUTE OUT-NEXT-DATE = IN-DATE + 1
            IF IN-DATE < 19000101 OR IN-DATE > 20991231
                MOVE "D" TO OUT-STATUS

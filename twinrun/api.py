@@ -29,6 +29,7 @@ class Submission(BaseModel):
     public_source: Literal[True]
     replay: bool = False
     generate_inputs: bool = True
+    model_inputs: bool = False
     mutation: bool = True
     repair: bool = True
 
@@ -109,7 +110,8 @@ def create_app(output_root=None):
             raise
         def execute():
             try:
-                pipeline.run(mutation=request.mutation, repair=request.repair, generate_inputs=request.generate_inputs)
+                pipeline.run(mutation=request.mutation, repair=request.repair,
+                             generate_inputs=request.generate_inputs, model_inputs=request.model_inputs)
             except Exception:
                 # Pipeline persists a redacted error and partial ledger.
                 pass

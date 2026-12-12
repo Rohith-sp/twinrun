@@ -131,6 +131,23 @@ def summarize_runs(runs):
     return result
 
 
+DEFAULT_CONFIG = json.loads((ROOT / "config/default.json").read_text())
+
+
+def shared_corpus(manifest, source, copybooks, inputs, folder, config):
+    """Build the generated corpus once per module, so every configuration and
+    seed is judged on byte-identical training and held-out records."""
+    builder = Pipeline(Path(manifest["source"]).name, source, copybooks, inputs, folder,
+                       public_source=True, config=config, provenance=manifest)
+    try:
+        builder.prepare()
+        builder.generate_inputs(use_model=False)
+    except ValueError:
+        # Analysis failures (e.g. unsupported constructs) surface again in each run.
+        return inputs, {}
+    return builder.inputs, builder.holdout
+
+
 def evaluate(destination: Path, *, replay=False, config_path=None):
     destination.mkdir(parents=True, exist_ok=True)
     config = json.loads(Path(config_path).read_text()) if config_path else {}
@@ -141,19 +158,28 @@ def evaluate(destination: Path, *, replay=False, config_path=None):
         source = (sample / manifest["source"]).read_text()
         copybooks = files_in(sample / manifest["copybooks"])
         inputs = files_in(sample / manifest["inputs"])
+        inputs, holdout = shared_corpus(manifest, source, copybooks, inputs, destination / module / "corpus-build", config)
         corpus_hash = freeze_corpus(inputs, destination / module / "shared-corpus")
+        if holdout:
+            freeze_corpus(holdout, destination / module / "shared-holdout")
+        sampling = {**DEFAULT_CONFIG.get("eval_sampling", {}), **config.get("eval_sampling", {})}
         for configuration in ("B0", "twinrun", "twinrun-no-repair"):
             for seed in range(5):
                 run_id = uuid.uuid4().hex
                 folder = destination / module / configuration / str(seed) / run_id
+                # Seed and temperature enter the request (and so the cache key):
+                # five runs are five model samples, not one cached reply replayed.
+                generation = {**DEFAULT_CONFIG["generation"], **config.get("generation", {}), **sampling, "seed": seed}
                 pipeline = Pipeline(Path(manifest["source"]).name, source, copybooks, inputs, folder,
-                                    public_source=True, config={**config, "seed": seed},
-                                    baseline=configuration == "B0", replay=replay, provenance=manifest)
+                                    public_source=True, config={**config, "seed": seed, "generation": generation},
+                                    baseline=configuration == "B0", replay=replay, provenance=manifest,
+                                    holdout=holdout)
                 row = {"module": module, "config": configuration, "seed": seed, "run_id": run_id,
                        "corpus_sha256": corpus_hash, "run_dir": str(folder)}
                 result = {}
                 try:
-                    result = pipeline.run(mutation=configuration != "B0", repair=configuration == "twinrun")
+                    result = pipeline.run(mutation=configuration != "B0", repair=configuration == "twinrun",
+                                          generate_inputs=False)
                     row.update(status="ok", parity=result["parity"],
                                parity_ratio=result["matched"] / result["total"] if result["total"] else None,
                                matched=result["matched"], total=result["total"])
@@ -180,8 +206,10 @@ def evaluate(destination: Path, *, replay=False, config_path=None):
         writer.writerows(runs)
     table = ["# TwinRun measured evaluation", "",
              "All runs, including API failures, are retained in `runs.json` and their ledgers.",
-             "Parity is on the frozen seed corpus only. Five fixed mutation seeds do not imply independent model samples:",
-             "identical Gemini requests intentionally reuse the same response cache. B1 practitioner/manual timing is not fabricated.",
+             "Parity is on the frozen corpus only: seed records plus deterministic layout-generated records, with every",
+             "fourth generated record held out from repair. All configurations and seeds share the same corpus.",
+             "Each seed is sent to Gemini with the configured sampling temperature, so runs are separate model samples.",
+             "H1 practitioner/manual timing is not fabricated.",
              "Equivalent mutants may survive; module-level parity does not identify a causal COBOL line by itself.", "",
              "| Module | Configuration | Runs | Failures | Best | Worst | Median |", "|---|---|---:|---:|---:|---:|---:|"]
     for row in summary:

@@ -49,7 +49,9 @@ def main(argv=None):
     parser.add_argument("--max-attempts", type=int, default=3)
     parser.add_argument("--no-mutation", action="store_true")
     parser.add_argument("--no-repair", action="store_true")
-    parser.add_argument("--generate-inputs", action="store_true")
+    parser.add_argument("--generate-inputs", action="store_true", help="(default) deterministic boundary corpus")
+    parser.add_argument("--no-generate-inputs", action="store_true", help="use only the supplied seed records")
+    parser.add_argument("--model-inputs", action="store_true", help="also ask Gemini for input records")
     parser.add_argument("--function")
     parser.add_argument("--decision", choices=["accept", "edit", "reject"])
     parser.add_argument("--reviewer")
@@ -101,7 +103,7 @@ def main(argv=None):
             translation = (folder / "translation/program.py").read_text()
         result = pipeline.run(translation=translation,
                               mutation=not args.no_mutation, repair=not args.no_repair,
-                              generate_inputs=args.generate_inputs,
+                              generate_inputs=not args.no_generate_inputs, model_inputs=args.model_inputs,
                               stop_after=args.command if args.command in {"analyze", "gen-inputs", "translate", "diff", "mutate"} else None)
         print(json.dumps({"run_dir": str(folder), "result": result}, indent=2))
         return 0
