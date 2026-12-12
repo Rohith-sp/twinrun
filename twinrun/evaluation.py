@@ -154,11 +154,11 @@ def shared_corpus(manifest, source, copybooks, inputs, folder, config):
     return builder.inputs, builder.holdout
 
 
-def evaluate(destination: Path, *, replay=False, config_path=None):
+def evaluate(destination: Path, *, replay=False, config_path=None, modules=("m1_interest", "m2_carddemo"), runs=5):
     destination.mkdir(parents=True, exist_ok=True)
     config = json.loads(Path(config_path).read_text()) if config_path else {}
     runs = []
-    for module in ("m1_interest", "m2_carddemo"):
+    for module in modules:
         sample = ROOT / "samples" / module
         manifest = json.loads((sample / "manifest.json").read_text())
         source = (sample / manifest["source"]).read_text()
@@ -172,7 +172,7 @@ def evaluate(destination: Path, *, replay=False, config_path=None):
         # B0: one-shot Gemini, no runtime, no loop. B1: B0 plus the same oracle-driven
         # repair loop. B0 -> B1 -> twinrun separates the loop's effect from cobol_rt's.
         for configuration in CONFIGURATIONS:
-            for seed in range(5):
+            for seed in range(runs):
                 run_id = uuid.uuid4().hex
                 folder = destination / module / configuration / str(seed) / run_id
                 # Seed and temperature enter the request (and so the cache key):

@@ -92,6 +92,8 @@ def main(argv=None):
     parser.add_argument("--reason", default="")
     parser.add_argument("--signoff", action="store_true")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--modules", default="m1_interest,m2_carddemo", help="eval: comma-separated sample names")
+    parser.add_argument("--runs", type=int, default=5, help="eval: model samples per configuration")
     args = parser.parse_args(argv)
     try:
         if args.command == "serve":
@@ -100,7 +102,8 @@ def main(argv=None):
             return 0
         if args.command == "eval":
             from twinrun.evaluation import evaluate
-            result = evaluate(Path(args.output), replay=args.replay, config_path=args.config)
+            result = evaluate(Path(args.output), replay=args.replay, config_path=args.config,
+                              modules=tuple(m for m in args.modules.split(",") if m), runs=args.runs)
             print(json.dumps(result, indent=2))
             return 1 if any(row["status"] == "failed" for row in result["runs"]) else 0
         if args.command in {"report", "review"}:
