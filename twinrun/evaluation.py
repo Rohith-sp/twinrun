@@ -131,6 +131,7 @@ def summarize_runs(runs):
     return result
 
 
+CONFIGURATIONS = ("B0", "B1", "twinrun", "twinrun-no-repair")
 DEFAULT_CONFIG = json.loads((ROOT / "config/default.json").read_text())
 
 
@@ -163,7 +164,9 @@ def evaluate(destination: Path, *, replay=False, config_path=None):
         if holdout:
             freeze_corpus(holdout, destination / module / "shared-holdout")
         sampling = {**DEFAULT_CONFIG.get("eval_sampling", {}), **config.get("eval_sampling", {})}
-        for configuration in ("B0", "twinrun", "twinrun-no-repair"):
+        # B0: one-shot Gemini, no runtime, no loop. B1: B0 plus the same oracle-driven
+        # repair loop. B0 -> B1 -> twinrun separates the loop's effect from cobol_rt's.
+        for configuration in CONFIGURATIONS:
             for seed in range(5):
                 run_id = uuid.uuid4().hex
                 folder = destination / module / configuration / str(seed) / run_id
@@ -172,14 +175,14 @@ def evaluate(destination: Path, *, replay=False, config_path=None):
                 generation = {**DEFAULT_CONFIG["generation"], **config.get("generation", {}), **sampling, "seed": seed}
                 pipeline = Pipeline(Path(manifest["source"]).name, source, copybooks, inputs, folder,
                                     public_source=True, config={**config, "seed": seed, "generation": generation},
-                                    baseline=configuration == "B0", replay=replay, provenance=manifest,
-                                    holdout=holdout)
+                                    baseline=configuration in {"B0", "B1"}, replay=replay, provenance=manifest,
+                                    holdout=holdout, label=configuration)
                 row = {"module": module, "config": configuration, "seed": seed, "run_id": run_id,
                        "corpus_sha256": corpus_hash, "run_dir": str(folder)}
                 result = {}
                 try:
-                    result = pipeline.run(mutation=configuration != "B0", repair=configuration == "twinrun",
-                                          generate_inputs=False)
+                    result = pipeline.run(mutation=configuration not in {"B0", "B1"},
+                                          repair=configuration in {"B1", "twinrun"}, generate_inputs=False)
                     row.update(status="ok", parity=result["parity"],
                                parity_ratio=result["matched"] / result["total"] if result["total"] else None,
                                matched=result["matched"], total=result["total"])

@@ -32,10 +32,42 @@ def files_in(directory):
     return {p.name: p.read_bytes().decode("latin1") for p in sorted(root.iterdir()) if p.is_file()}
 
 
+def format_summary(result, folder=None) -> str:
+    """Human-readable verdict: splits, COBOL coverage, labels and first differences."""
+    lines = [f"TwinRun verdict: {'PARITY' if result['parity'] else 'DIFFERENCES FOUND'} "
+             f"({result['matched']}/{result['total']} records identical; parity on tested inputs only)"]
+    for split, item in result.get("splits", {}).items():
+        lines.append(f"  {split:8} {item['matched']}/{item['total']} {'ok' if item['parity'] else 'DIFFER'}")
+    coverage = result.get("cobol_coverage")
+    if coverage:
+        lines.append(f"COBOL statement coverage (oracle): {coverage['covered']}/{coverage['total']}")
+    attribution = result.get("attribution") or {}
+    if attribution.get("fields"):
+        lines.append(f"Differing fields: {', '.join(attribution['fields'])}")
+        lines.append(f"  written by: {', '.join(attribution['direct']) or '-'}; "
+                     f"upstream suspects: {', '.join(attribution['upstream']) or '-'}")
+    lines.append("Functions:")
+    for function in result.get("functions", []):
+        cov = function.get("cobol_coverage") or {}
+        detail = f"{cov.get('covered', '?')}/{cov.get('total', '?')} COBOL statements"
+        lines.append(f"  {function['trust']:9} {function['name']:28} {detail}"
+                     + (f"  [{function['attribution']}]" if function.get("attribution") else ""))
+    diffs = (result.get("functions") or [{}])[0].get("diffs", [])
+    for difference in diffs[:5]:
+        fields = "; ".join(f"{f['field']}: COBOL {f['expected']!r} vs Python {f['actual']!r}"
+                           for f in difference.get("fields", [])) or f"{difference.get('expected')!r} vs {difference.get('actual')!r}"
+        lines.append(f"  {difference.get('split', 'train')} record {difference['record']}: {fields}")
+    if len(diffs) > 5:
+        lines.append(f"  ... {len(diffs) - 5} more differing records")
+    if folder:
+        lines.append(f"Evidence: {folder}")
+    return "\n".join(lines)
+
+
 def main(argv=None):
     load_env()
     parser = argparse.ArgumentParser(prog="twinrun", description="Parity on tested inputs; never proof of equivalence.")
-    parser.add_argument("command", choices=["analyze", "gen-inputs", "translate", "diff", "mutate", "repair", "run", "baseline", "report", "review", "eval", "serve"])
+    parser.add_argument("command", choices=["verify", "analyze", "gen-inputs", "translate", "diff", "mutate", "repair", "run", "baseline", "report", "review", "eval", "serve"])
     parser.add_argument("module", nargs="?")
     parser.add_argument("--copybooks")
     parser.add_argument("--inputs")
@@ -45,7 +77,9 @@ def main(argv=None):
     parser.add_argument("--output", default="out")
     parser.add_argument("--replay", action="store_true")
     parser.add_argument("--public-source", action="store_true")
-    parser.add_argument("--translation-file", help="Explicitly supplied Python; labelled user-supplied, not Gemini")
+    parser.add_argument("--translation-file", "--candidate", dest="translation_file",
+                        help="Explicitly supplied Python; labelled user-supplied, not Gemini")
+    parser.add_argument("--json", action="store_true", help="verify: print the full result as JSON")
     parser.add_argument("--max-attempts", type=int, default=3)
     parser.add_argument("--no-mutation", action="store_true")
     parser.add_argument("--no-repair", action="store_true")
@@ -99,10 +133,20 @@ def main(argv=None):
                             public_source=args.public_source or known_sample, config=config,
                             replay=args.replay, baseline=args.command == "baseline")
         translation = Path(args.translation_file).read_text() if args.translation_file else None
+        if args.command == "verify":
+            # The harness on its own: any candidate, no model, same checks as every pipeline run.
+            if translation is None:
+                raise ValueError("verify needs --candidate <python file>")
+            result = pipeline.run(translation=translation, mutation=not args.no_mutation, repair=False,
+                                  generate_inputs=not args.no_generate_inputs)
+            print(json.dumps({"run_dir": str(folder), "result": result}, indent=2) if args.json
+                  else format_summary(result, folder))
+            return 0 if result["parity"] else 2
         if args.command in {"diff", "mutate", "repair"} and translation is None and (folder / "translation/program.py").exists():
             translation = (folder / "translation/program.py").read_text()
         result = pipeline.run(translation=translation,
-                              mutation=not args.no_mutation, repair=not args.no_repair,
+                              mutation=not args.no_mutation,
+                              repair=not args.no_repair and args.command != "baseline",
                               generate_inputs=not args.no_generate_inputs, model_inputs=args.model_inputs,
                               stop_after=args.command if args.command in {"analyze", "gen-inputs", "translate", "diff", "mutate"} else None)
         print(json.dumps({"run_dir": str(folder), "result": result}, indent=2))

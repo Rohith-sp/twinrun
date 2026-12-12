@@ -69,7 +69,7 @@ def coverage_for_function(code: str, name: str, coverage: dict) -> tuple[bool, f
 class Pipeline:
     def __init__(self, name, source, copybooks, inputs, run_dir, *, public_source=False,
                  config=None, replay=False, gateway=None, baseline=False, provenance=None,
-                 holdout=None):
+                 holdout=None, label=None):
         from twinrun.ledger import Ledger
         if not public_source:
             raise ValueError("Confirm source is public, self-written or synthetic before processing")
@@ -90,7 +90,7 @@ class Pipeline:
         self.replay, self.baseline = replay, baseline
         self.gateway = gateway
         self.ledger = Ledger(self.root / "ledger.jsonl", self.root.name, name, {
-            "name": "B0" if baseline else "twinrun",
+            "name": label or ("B0" if baseline else "twinrun"),
             "settings_sha256": hashlib.sha256(json.dumps(self.config, sort_keys=True).encode()).hexdigest(),
         })
         self.sandbox = Sandbox(self.config["image"], self.config["timeout"])
@@ -175,10 +175,8 @@ class Pipeline:
         """
         self.event("gen_inputs", status="started")
         from twinrun.corpus import generate_records, split_holdout
-        from twinrun.inputs import augment_inputs, line_mode, validate_records
+        from twinrun.inputs import line_mode, validate_records
         inputs = dict(self.inputs)
-        if use_model:
-            inputs = augment_inputs(inputs, self.analysis, self.ask, seed=self.config["seed"], ledger=self.ledger)
         layouts = self.analysis.get("input_layouts", {})
         holdout, generated_any = {}, False
         for name, content in inputs.items():
@@ -204,11 +202,88 @@ class Pipeline:
                                holdout_records=len(held), generator="deterministic-boundary-v1")
         self.inputs = inputs
         self.holdout = holdout if generated_any else {}
+        self.freeze()
+        if use_model:
+            for _ in range(self.config.get("model_input_rounds", 1)):
+                if not self.coverage_guided_inputs():
+                    break
         digest = self.freeze()
         provenance = json.loads((self.root / "provenance.json").read_text())
         provenance["corpus_sha256"], provenance["holdout_sha256"] = digest, self.holdout_digest
         write_json(self.root / "provenance.json", provenance)
         self.ledger.record("gen_inputs", status="ok")
+
+    def coverage_guided_inputs(self) -> int:
+        """Ask Gemini for records that reach COBOL statements the corpus never executes.
+
+        Coverage comes from the oracle, so this step needs no translation. Proposals
+        are validated against the layout; only records that raise oracle coverage
+        are kept, split between training and held-out like generated records.
+        Returns the number of records kept.
+        """
+        from twinrun.corpus import split_holdout
+        from twinrun.coverage import cobol_coverage, merge_hits
+        from twinrun.inputs import line_mode, validate_records
+        before = cobol_coverage(self.analysis, merge_hits(self.run_oracle("train").get("trace")))
+        uncovered = [dict(item, paragraph=name) for name, paragraph in before["paragraphs"].items()
+                     for item in paragraph["uncovered"]]
+        if not uncovered:
+            self.ledger.record("gen_inputs", unit="coverage", status="skipped", error="every statement already executed")
+            return 0
+        kept_total = 0
+        for name, layout in self.analysis.get("input_layouts", {}).items():
+            if name not in self.inputs:
+                continue
+            line_sequential = line_mode(self.analysis, name)
+            current = validate_records(self.inputs[name], layout, line_sequential=line_sequential)
+            response = self.ask(
+                "The COBOL batch program below never executes the listed statements on the current input records. "
+                f"Propose fixed-width records for input file {name} that make each statement execute. "
+                "Every record must match the layout exactly (offsets, lengths, digits only in numeric fields). "
+                "Statements that only run on I/O failures cannot be reached by data; skip them. "
+                "Return JSON {\"records\": [string, ...]} with at most 20 records.\n"
+                f"UNEXECUTED STATEMENTS:\n{json.dumps(uncovered[:40])}\n"
+                f"LAYOUT:\n{json.dumps(layout)}\nEXAMPLE RECORDS:\n{json.dumps(current[:5])}\n"
+                f"SOURCE (COPY expanded):\n{self.analysis.get('expanded_source', self.source)}",
+                schema={"type": "object", "required": ["records"], "properties": {
+                    "records": {"type": "array", "items": {"type": "string"}, "maxItems": 20}}},
+                stage="gen_inputs", unit=f"coverage:{name}")
+            proposals, invalid = [], 0
+            for record in response.get("records", []):
+                try:
+                    if len(validate_records(record + ("\n" if line_sequential else ""), layout,
+                                            line_sequential=line_sequential)) != 1:
+                        raise ValueError("one record expected")
+                except (ValueError, UnicodeError):
+                    invalid += 1
+                    continue
+                if record not in current and record not in proposals:
+                    proposals.append(record)
+            if not proposals:
+                self.ledger.record("gen_inputs", unit=f"coverage:{name}", status="ok", records=0, invalid_records=invalid)
+                continue
+            # Without an existing held-out corpus (no generatable layout) everything trains.
+            train, held = split_holdout(proposals) if name in self.holdout else (proposals, [])
+            join = (lambda rows: "".join(r + "\n" for r in rows)) if line_sequential else "".join
+            previous = (dict(self.inputs), dict(self.holdout))
+            self.inputs[name] = self.inputs[name] + join(train)
+            if held:
+                self.holdout[name] = self.holdout[name] + join(held)
+            self.freeze()
+            after = cobol_coverage(self.analysis, merge_hits(self.run_oracle("train").get("trace")))
+            if after["covered"] <= before["covered"]:
+                # No new statement reached: keep the corpus lean and the evidence honest.
+                self.inputs, self.holdout = previous
+                self.freeze()
+                self.ledger.record("gen_inputs", unit=f"coverage:{name}", status="ok", records=0,
+                                   invalid_records=invalid, rejected_no_gain=len(proposals))
+                continue
+            kept_total += len(proposals)
+            self.ledger.record("gen_inputs", unit=f"coverage:{name}", status="ok", records=len(proposals),
+                               invalid_records=invalid, coverage_before=before["covered"],
+                               coverage_after=after["covered"], statements=before["total"])
+            before = after
+        return kept_total
 
     def translate(self):
         self.event("translate", status="started")
@@ -493,10 +568,23 @@ class Pipeline:
         return self.result
 
     def validate_candidate(self, response, previous_code):
-        """Apply the same static gates as translation to a whole-module proposal."""
-        candidate = validate_translation(response)["python"]
+        """Apply the same static gates as translation to a whole-module proposal.
+
+        Baseline candidates (B1) are plain Python: no cobol_rt gate, but they must
+        still parse, define every callee and keep the existing functions.
+        """
+        if self.baseline:
+            candidate = response.get("python") if isinstance(response, dict) else None
+            if not isinstance(candidate, str) or not candidate.strip():
+                raise ValueError("repair must contain Python")
+            try:
+                ast.parse(candidate)
+            except SyntaxError as exc:
+                raise ValueError("invalid Python") from exc
+        else:
+            candidate = validate_translation(response)["python"]
+            validate_file_widths(candidate, self.analysis)
         validate_module(candidate)
-        validate_file_widths(candidate, self.analysis)
         names = lambda code: {n.name for n in ast.parse(code).body if isinstance(n, ast.FunctionDef)}
         missing = names(previous_code) - names(candidate)
         if missing:
@@ -519,14 +607,17 @@ class Pipeline:
             if self.comparison["parity"]:
                 break
             evidence = {key: self.comparison.get(key) for key in ("outputs", "matched", "total", "oracle_status", "python_status")}
+            runtime = ("Do not use cobol_rt; write self-contained Python. " if self.baseline else
+                       "Use cobol_rt for all numeric and record semantics. ")
             response = self.ask(
                 "Repair this complete Python translation of the COBOL program using the failing execution evidence. "
                 "Fix the general rule, never special-case specific input values: other unseen records will be checked. "
-                "Use cobol_rt for all numeric and record semantics. Keep every existing function name. "
+                + runtime + "Keep every existing function name. "
                 "Return JSON python/source_lines/assumptions.\n"
                 f"SOURCE (COPY expanded):\n{self.analysis.get('expanded_source', self.source)}\n"
                 f"DATA:\n{json.dumps(self.analysis.get('data', []))}\n"
-                f"RUNTIME API:\n{API_REFERENCE}\nPYTHON:\n{self.code}\n"
+                + ("" if self.baseline else f"RUNTIME API:\n{API_REFERENCE}\n")
+                + f"PYTHON:\n{self.code}\n"
                 f"FAILING TRAINING EVIDENCE:\n{json.dumps(evidence)}\n"
                 f"ERROR:\n{(self.python or {}).get('stderr', '')}"
                 + (f"\nPREVIOUS PROPOSAL REJECTED: {error}" if error else ""),
@@ -589,7 +680,8 @@ class Pipeline:
             self.diff()
             if mutation and stop_after != "diff":
                 self.mutate()
-            if repair and translation is None and not self.baseline and stop_after not in {"diff", "mutate"}:
+            # B0 is a baseline run without repair; B1 is a baseline run with repair.
+            if repair and translation is None and stop_after not in {"diff", "mutate"}:
                 self.repair()
             self.report()
             self.state("completed")
