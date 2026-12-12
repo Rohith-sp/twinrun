@@ -1,4 +1,7 @@
+import os
+import tempfile
 import unittest
+from pathlib import Path
 
 from twinrun.analyze import analyze
 
@@ -40,6 +43,26 @@ class DigitLeadingParagraphTests(unittest.TestCase):
         from twinrun.engine import function_name
         self.assertEqual(function_name("1000-STEP"), "p_1000_step")
         self.assertTrue(function_name("0000-MAIN").isidentifier())
+
+
+@unittest.skipUnless(os.environ.get("TWINRUN_INTEGRATION") == "1", "set TWINRUN_INTEGRATION=1; Docker runtime required")
+class GnuCobolConformance(unittest.TestCase):
+    def test_digit_leading_paragraphs_run_in_gnucobol(self):
+        from tests.test_conformance import COMPILE_RUN
+        from twinrun.runner import Sandbox
+        body = ("       0000-MAIN.\n           PERFORM 1000-STEP\n           PERFORM 1000-STEP\n"
+                "           DISPLAY N\n           STOP RUN.\n"
+                "       1000-STEP.\n           ADD 1 TO N.\n")
+        source = program(body, data="       01  N PIC 9(3) VALUE 0.\n")
+        self.assertEqual(analyze(source)["unsupported"], [])
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            work.chmod(0o755)
+            (work / "copybooks").mkdir()
+            (work / "program.cbl").write_text(source)
+            result = Sandbox().run(work, ["python", "-c", COMPILE_RUN])
+        self.assertEqual(result["status"], "ok", result)
+        self.assertEqual(result["stdout"].strip(), "002")
 
 
 if __name__ == "__main__":
