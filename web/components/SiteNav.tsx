@@ -10,10 +10,13 @@ const LINKS = [
   { href: "/", label: "Home" },
   { href: "/how", label: "How it works" },
   { href: "/upload", label: "Tool" },
+  { href: "/dashboard", label: "Dashboard" },
 ] as const;
 
 export default function SiteNav() {
   const path = usePathname();
+  // The dashboard brings its own shell.
+  if (path.startsWith("/dashboard")) return null;
   return (
     <header className={s.bar}>
       <nav className={s.inner} aria-label="Primary">

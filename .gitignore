@@ -14,3 +14,6 @@ eval/results/
 
 # Live evaluation: commit the summaries, not per-run directories
 eval/live*/*/
+
+# Impeccable working captures
+.impeccable/review/

@@ -3,6 +3,24 @@
 Updated 12 Dec 2026 on branch `fix/review-findings` (after merging
 `twinrun-completion`). This file is the durable status ledger.
 
+## Dashboard and bring-your-own-key (12 Dec 2026)
+
+- Merged `audit-fixes` into `fix/review-findings`:
+  - batched mutants reuse the traced oracle;
+  - sandbox kill by process group, and the SELinux `:z` mount;
+  - pricing env variables and the review token.
+- Per-run LLM settings (`llm` on `POST /api/runs`): provider, model, base URL and key. The key is never persisted. A non-HTTPS base URL is refused unless `TWINRUN_ALLOW_HTTP_LLM=1`.
+- Native Anthropic provider (official SDK), plus optional CORS via `TWINRUN_CORS_ORIGINS`.
+- `GET /api/runs/{id}/bundle` returns one run as a JSON document for the dashboard (`twinrun/bundle.py`).
+- `/dashboard` (Next.js) is a job-log walkthrough with condition codes. It has a module map (PERFORM graph, record layouts, hazards), five comparison views, and live runs with model listing (`POST /llm/models`, a Next route, so it works on Vercel).
+- `make dashboard-data` exports 24 eval runs and 3 offline runs to `web/public/demo/` (4.5 MB). It has been checked for secrets and local paths.
+- Design record: `PRODUCT.md` and `DESIGN.md` (Impeccable).
+- Verified:
+  - backend 181 tests OK, also with `TWINRUN_INTEGRATION=1`;
+  - web: tsc, ESLint, production build, 10/10 unit tests, 9 browser tests including 4 for the dashboard;
+  - a keyless replay job sent through the web proxy reached the backend and stopped at translate with "no cached response", as it should without a key. A paid live run with a real key has not been made yet.
+- Gap: batch eval runs were recorded without Python coverage, so the dashboard shows "not measured" for those. Fresh runs have it.
+
 ## Since the review (branch `fix/review-findings`)
 
 - Generated corpus (deterministic, layout-driven) with a held-out split, on by

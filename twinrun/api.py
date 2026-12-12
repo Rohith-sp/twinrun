@@ -209,6 +209,12 @@ def create_app(output_root=None):
         finally:
             lock.release()
 
+    @app.get("/api/runs/{run_id}/bundle")
+    def bundle(run_id: str):
+        """Every artifact the dashboard shows for one run, in one response."""
+        from twinrun.bundle import run_bundle
+        return run_bundle(locate(run_id))
+
     @app.get("/api/runs/{run_id}/pack")
     def download(run_id: str):
         folder = locate(run_id)

@@ -109,6 +109,31 @@ report the provider and model with any result.
 Never commit `.env`. Replay (`--replay`) is keyless and reads only cached,
 validated model responses; it can't enable the network.
 
+## Dashboard (`/dashboard`)
+
+The dashboard walks one run as a batch job. It has ten job steps, from STEP010 ANALYZE to STEP100 EVIDENCE, and each step carries a condition code: RC 0000 clean, 0004 inspect, 0008 disagrees, 0012 failed closed, FLUSH not run. Every step opens its artifacts:
+
+- the PERFORM graph, record byte layouts and hazards;
+- the seed and generated corpus, with the train and held-out split;
+- the oracle listing with execution counts, and the COBOL-to-Python pairs;
+- differing records, split field by field;
+- the repair diff, mutants, the trust reasons and the ledger.
+
+**Compare** sets configurations × samples, seeds vs generated corpus, translation vs translation, and run vs run side by side. Failed runs stay in every comparison, with their reason.
+
+The dashboard works in two modes:
+
+- **Recorded (Vercel only).** `web/public/demo/` ships every recorded run, so the dashboard works with no backend. Rebuild it with `make dashboard-data`.
+- **Live (bring your own key).** Under "Run with your key", pick any provider (Gemini, Anthropic, OpenAI, Groq, OpenRouter, Mistral, DeepSeek, Together, Cerebras, OmniRoute, Ollama or any OpenAI-compatible URL), paste a key, and press **Fetch models** to list the models that key can use, or type a model id. The run needs the Docker backend (`make api`).
+  - The key travels only with that one run request. It is never written to config, the ledger or state files, and it is redacted from errors.
+  - The browser keeps the key in sessionStorage only when you tick "remember".
+
+### Deploying to Vercel
+
+1. Import the repo and set **Root Directory** to `web`. The framework (Next.js) is detected automatically.
+2. Optional: set `TWINRUN_API_URL` to a public HTTPS TwinRun backend. It is baked in at build time, so redeploy after changing it. Without it, the dashboard replays the recorded runs, and live runs can still target a backend URL typed in the dashboard.
+3. On that backend, set `TWINRUN_CORS_ORIGINS=https://<your-app>.vercel.app` so the browser can call it directly, plus `TWINRUN_REVIEW_TOKEN`, HTTPS and rate limiting (see status.md).
+
 ## Main commands
 
 | Command | Purpose |
@@ -125,7 +150,8 @@ validated model responses; it can't enable the network.
 | `twinrun report` | Regenerate the HTML report |
 | `twinrun review` | Record accept, edit or reject decisions |
 | `twinrun eval` | B0, B1, TwinRun and TwinRun-no-repair, five model samples each |
-| `twinrun serve` | FastAPI backend for the Next.js review UI |
+| `twinrun serve` | FastAPI backend for the Next.js review UI and dashboard (`GET /api/runs/{id}/bundle`) |
+| `make dashboard-data` | Export recorded runs to `web/public/demo/` for the dashboard |
 
 ## Evaluation
 
