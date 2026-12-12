@@ -38,6 +38,34 @@ class CacheMiss(GeminiRequestError):
     """Offline replay has no validated response for this exact request."""
 
 
+def _anthropic_transport(url, headers, payload, *, timeout=30):
+    """Claude Messages API through the official SDK. The gateway owns retries, so the SDK's are off."""
+    try:
+        import anthropic
+    except ImportError:
+        raise GeminiRequestError("The anthropic provider needs the 'anthropic' package (pip install anthropic)") from None
+    client = anthropic.Anthropic(api_key=headers.get("x-api-key") or None, base_url=url or None,
+                                 max_retries=0, timeout=timeout)
+    try:
+        message = client.messages.create(**payload)
+    except anthropic.RateLimitError as exc:
+        body = str(getattr(exc, "body", "") or exc)
+        if _DAILY_QUOTA.search(body):
+            raise QuotaExhausted("Anthropic daily quota exhausted (HTTP 429)") from None
+        raise GeminiUnavailable("Anthropic HTTP 429", status_code=429,
+                                retry_after=exc.response.headers.get("retry-after")) from None
+    except anthropic.APIStatusError as exc:
+        if exc.status_code >= 500:
+            raise GeminiUnavailable(f"Anthropic HTTP {exc.status_code}", status_code=exc.status_code) from None
+        raise GeminiRequestError(f"Anthropic HTTP {exc.status_code}") from None
+    except anthropic.APIConnectionError:
+        raise GeminiUnavailable("Anthropic network unavailable") from None
+    if message.stop_reason == "refusal":
+        raise GeminiRequestError("Anthropic declined the request (stop_reason: refusal)")
+    return {"text": "".join(block.text for block in message.content if block.type == "text"),
+            "usage": {"input_tokens": message.usage.input_tokens, "output_tokens": message.usage.output_tokens}}
+
+
 def _transport(url, headers, payload, *, timeout=30):
     request = Request(url, data=json.dumps(payload).encode(), headers=headers, method="POST")
     try:
@@ -165,6 +193,7 @@ PROVIDERS = {
     "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
     "omniroute": ("http://localhost:20128/v1", "OMNIROUTE_API_KEY"),
     "openai-compatible": (None, "LLM_API_KEY"),
+    "anthropic": ("https://api.anthropic.com", "ANTHROPIC_API_KEY"),
 }
 KEY_VARIABLES = tuple(variable for _, variable in PROVIDERS.values())
 _DAILY_QUOTA = re.compile(r"per[\s_-]?day|daily|\bRPD\b|\bTPD\b", re.IGNORECASE)
@@ -178,7 +207,7 @@ def provider_settings(environ=None):
         raise ValueError(f"unknown TWINRUN_PROVIDER {provider!r}; choose one of {', '.join(PROVIDERS)}")
     base_url, key_variable = PROVIDERS[provider]
     base_url = (environ.get("TWINRUN_BASE_URL") or base_url or "").rstrip("/")
-    if provider != "gemini" and not base_url:
+    if provider not in {"gemini", "anthropic"} and not base_url:
         raise ValueError("TWINRUN_BASE_URL is required for the openai-compatible provider")
     model = environ.get("TWINRUN_MODEL") or (environ.get("GEMINI_MODEL") if provider == "gemini" else "") or ""
     return provider, base_url, key_variable, model.strip()
@@ -258,19 +287,27 @@ class GeminiGateway:
                 config.update(responseMimeType="application/json", responseJsonSchema=schema)
             if config:
                 payload["generationConfig"] = config
+        elif self.provider == "anthropic":
+            url, headers, payload = self._anthropic_request(prompt, system, schema, config)
         else:
             url, headers, payload = self._openai_request(prompt, system, schema, config)
+        transport = self.transport
+        if transport is _transport and self.provider == "anthropic":
+            transport = _anthropic_transport
         for attempt in range(self.attempts):
             started = time.monotonic()
             usage_fields = {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0}
             try:
                 if os.environ.get("TWINRUN_FORCE_429") == "1":
                     raise GeminiUnavailable("Gemini HTTP 429", status_code=429)
-                result = (self.transport(url, headers, payload, timeout=self.timeout)
-                          if self.transport is _transport else self.transport(url, headers, payload))
+                result = (transport(url, headers, payload, timeout=self.timeout)
+                          if transport in (_transport, _anthropic_transport) else transport(url, headers, payload))
                 if self.provider == "gemini":
                     usage = result.get("usageMetadata", {})
                     inputs, outputs = usage.get("promptTokenCount", 0), usage.get("candidatesTokenCount", 0)
+                elif self.provider == "anthropic":
+                    usage = result.get("usage") or {}
+                    inputs, outputs = usage.get("input_tokens", 0) or 0, usage.get("output_tokens", 0) or 0
                 else:
                     usage = result.get("usage") or {}
                     inputs, outputs = usage.get("prompt_tokens", 0) or 0, usage.get("completion_tokens", 0) or 0
@@ -284,6 +321,8 @@ class GeminiGateway:
                     if self.provider == "gemini":
                         text = "".join(part["text"] for part in result["candidates"][0]["content"]["parts"]
                                        if "text" in part)
+                    elif self.provider == "anthropic":
+                        text = _strip_fences(result["text"])
                     else:
                         text = _strip_fences(result["choices"][0]["message"]["content"] or "")
                     if not text and schema is None:
@@ -355,6 +394,20 @@ class GeminiGateway:
                 if isinstance(exc, GeminiRequestError):
                     raise
                 raise GeminiRequestError("Gemini response was invalid") from None
+
+    def _anthropic_request(self, prompt, system, schema, config):
+        """Claude Messages request. The schema is stated in the instructions and validated locally,
+        as for the OpenAI-compatible providers. Sampling parameters are not sent: current Claude
+        models reject temperature/top_p, and thinking depth is the model's own default."""
+        if schema is not None:
+            system = (system + "\n\n" if system else "") + (
+                "Reply with one JSON object only, no prose or code fences, matching this JSON Schema:\n"
+                + json.dumps(schema, separators=(",", ":")))
+        payload = {"model": self.model, "max_tokens": max(16000, int(config.get("maxOutputTokens") or 0)),
+                   "messages": [{"role": "user", "content": prompt}]}
+        if system:
+            payload["system"] = system
+        return self.base_url, {"x-api-key": self.api_key or ""}, payload
 
     def _openai_request(self, prompt, system, schema, config):
         """Chat-completions request for Groq, OpenRouter, OmniRoute or any compatible endpoint."""

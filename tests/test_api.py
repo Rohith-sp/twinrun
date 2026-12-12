@@ -71,3 +71,32 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(self.client.post(f"/api/runs/{run}/decisions", json=body,
                                               headers={"X-Review-Token": "s3cret"}).status_code, 404)
 
+
+
+class ByokTests(unittest.TestCase):
+    """Per-run keys reach the gateway but never the run directory."""
+
+    def test_key_is_used_but_never_written(self):
+        from twinrun.engine import Pipeline
+        seen = {}
+        def fake_run(self, **kwargs):
+            seen["key"], seen["provider"], seen["model"] = self._api_key, self.provider, self.config["model"]
+            raise RuntimeError("stop before sandbox " + self._api_key)
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(Pipeline, "run", fake_run):
+            client = TestClient(create_app(Path(td)))
+            response = client.post("/api/runs", json={
+                "name": "test.cbl", "source": SOURCE, "public_source": True,
+                "llm": {"provider": "anthropic", "model": "claude-opus-5-5", "api_key": "sk-ant-user-secret-0123456789"}})
+            self.assertEqual(response.status_code, 202)
+            self.assertEqual(seen, {"key": "sk-ant-user-secret-0123456789", "provider": "anthropic", "model": "claude-opus-5-5"})
+            for file in Path(td).rglob("*"):
+                if file.is_file():
+                    self.assertNotIn("user-secret", file.read_text(errors="replace"), file.name)
+
+    def test_plain_http_base_url_is_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            client = TestClient(create_app(Path(td)))
+            response = client.post("/api/runs", json={
+                "name": "test.cbl", "source": SOURCE, "public_source": True,
+                "llm": {"provider": "openai-compatible", "model": "m", "api_key": "k", "base_url": "http://10.0.0.1/v1"}})
+            self.assertEqual(response.status_code, 422)

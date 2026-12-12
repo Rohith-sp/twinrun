@@ -71,7 +71,7 @@ def coverage_for_function(code: str, name: str, coverage: dict) -> tuple[bool, f
 class Pipeline:
     def __init__(self, name, source, copybooks, inputs, run_dir, *, public_source=False,
                  config=None, replay=False, gateway=None, baseline=False, provenance=None,
-                 holdout=None, label=None):
+                 holdout=None, label=None, llm=None):
         from twinrun.ledger import Ledger
         if not public_source:
             raise ValueError("Confirm source is public, self-written or synthetic before processing")
@@ -91,6 +91,24 @@ class Pipeline:
         from twinrun.gateway import provider_settings
         self.provider, self.base_url, self.key_variable, env_model = provider_settings()
         self.config["model"] = self.config.get("model") or env_model
+        # Per-run credentials (bring your own key) override the environment.
+        # The key lives only on this object: it is never written to config,
+        # request, ledger or state files.
+        self._api_key = None
+        if llm:
+            from twinrun.gateway import PROVIDERS
+            provider = (llm.get("provider") or self.provider).strip().lower()
+            if provider not in PROVIDERS:
+                raise ValueError(f"unknown provider {provider!r}")
+            if provider != self.provider:
+                self.base_url = PROVIDERS[provider][0] or ""
+            self.provider = provider
+            self.base_url = (llm.get("base_url") or self.base_url or "").rstrip("/")
+            if provider not in {"gemini", "anthropic"} and not self.base_url:
+                raise ValueError("A base URL is required for the openai-compatible provider")
+            self.config["model"] = (llm.get("model") or "").strip() or self.config["model"]
+            self._api_key = llm.get("api_key") or None
+        self.config["provider"] = self.provider
         # Rates are per million tokens; supply them locally so cost is never invented.
         for key, env in (("input_per_million", "TWINRUN_PRICE_INPUT_PER_M"), ("output_per_million", "TWINRUN_PRICE_OUTPUT_PER_M")):
             if os.getenv(env):
@@ -156,7 +174,7 @@ class Pipeline:
         from twinrun.gateway import GeminiGateway
         if self.gateway is None:
             self.gateway = GeminiGateway(
-                os.getenv(self.key_variable, ""), self.config["model"],
+                self._api_key or os.getenv(self.key_variable, ""), self.config["model"],
                 provider=self.provider, base_url=self.base_url,
                 attempts=self.config["max_attempts"], cache_dir=ROOT / ".cache/gemini",
                 ledger=self.ledger, pricing=self.config["pricing"], replay=self.replay,
@@ -740,8 +758,8 @@ class Pipeline:
         except Exception as exc:
             # Do not persist request URLs, headers or arbitrary exception text containing credentials.
             message = str(exc)
-            for variable in KEY_VARIABLES:
-                message = message.replace(os.getenv(variable) or "\0", "[REDACTED]")
+            for secret in [*(os.getenv(variable) for variable in KEY_VARIABLES), self._api_key]:
+                message = message.replace(secret or "\0", "[REDACTED]")
             self.ledger.record(self.stage, status="failed", error=message[:2000])
             self.state("failed", message[:2000])
             self.ledger.export_csv(self.root / "ledger.csv")

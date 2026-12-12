@@ -292,6 +292,26 @@ class OpenAICompatibleProviderTests(unittest.TestCase):
         self.assertEqual(gateway.generate_json("p", schema=self.SCHEMA), {"code": "y"})
         self.assertTrue(self.calls[0][0].startswith("https://openrouter.ai/api/v1/"))
 
+    def test_anthropic_request_shape_and_usage(self):
+        ledger = []
+        class Ledger:
+            def record(self, stage, **fields):
+                ledger.append(fields)
+        reply = {"text": '{"code": "q"}', "usage": {"input_tokens": 5, "output_tokens": 3}}
+        gateway = self.gateway("anthropic", [reply], model="claude-opus-5-5", ledger=Ledger())
+        result = gateway.generate_json("translate", system="be exact", schema=self.SCHEMA,
+                                       generation_config={"temperature": 0, "maxOutputTokens": 99, "seed": 3})
+        self.assertEqual(result, {"code": "q"})
+        url, headers, payload = self.calls[0]
+        self.assertEqual(url, "https://api.anthropic.com")
+        self.assertEqual(headers["x-api-key"], "secret-key")
+        self.assertEqual(payload["model"], "claude-opus-5-5")
+        # Current Claude models reject sampling parameters; none are sent.
+        self.assertNotIn("temperature", payload)
+        self.assertGreaterEqual(payload["max_tokens"], 16000)
+        self.assertIn('"required":["code"]', payload["system"])
+        self.assertEqual((ledger[-1]["input_tokens"], ledger[-1]["output_tokens"]), (5, 3))
+
     def test_schema_violation_is_retried_then_accepted(self):
         gateway = self.gateway("groq", [self.chat('{"nope": 1}'), self.chat('{"code": "z"}')])
         self.assertEqual(gateway.generate_json("p", schema=self.SCHEMA), {"code": "z"})

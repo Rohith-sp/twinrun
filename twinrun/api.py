@@ -22,6 +22,14 @@ from twinrun.evidence import append_decision, generate_report
 from twinrun.pipeline import safe_name, load_corpus
 
 
+class LLMSettings(BaseModel):
+    """Bring-your-own-key settings for one run. Never persisted or logged."""
+    provider: Literal["gemini", "anthropic", "groq", "openrouter", "omniroute", "openai-compatible"] = "gemini"
+    model: str = Field(default="", max_length=200, pattern=r"^[A-Za-z0-9._:/@-]*$")
+    api_key: str = Field(default="", max_length=512, repr=False)
+    base_url: str = Field(default="", max_length=300, pattern=r"^(https?://[^\s]*)?$")
+
+
 class Submission(BaseModel):
     name: str = Field(max_length=128)
     source: str = Field(max_length=1_000_000)
@@ -33,6 +41,7 @@ class Submission(BaseModel):
     model_inputs: bool = False
     mutation: bool = True
     repair: bool = True
+    llm: LLMSettings | None = None
 
 
 class Decision(BaseModel):
@@ -66,6 +75,12 @@ def load_sample():
 def create_app(output_root=None):
     root = Path(output_root or os.getenv("TWINRUN_OUTPUT", ROOT / "out"))
     app = FastAPI(title="TwinRun", version="0.1.0")
+    origins = [o.strip() for o in os.getenv("TWINRUN_CORS_ORIGINS", "").split(",") if o.strip()]
+    if origins:
+        # Lets a dashboard on another origin (e.g. Vercel) call this backend directly.
+        from fastapi.middleware.cors import CORSMiddleware
+        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
+                           allow_headers=["Content-Type", "X-Review-Token"])
     slots = threading.BoundedSemaphore(2)
     locks = {}
 
@@ -109,6 +124,10 @@ def create_app(output_root=None):
     def start_run(request: Submission, background: BackgroundTasks):
         try:
             validate_submission(request)
+            if request.llm and request.llm.base_url and not request.llm.base_url.startswith("https://") \
+                    and os.getenv("TWINRUN_ALLOW_HTTP_LLM") != "1":
+                # A plain-http URL would let a caller point the backend at its own network.
+                raise ValueError("LLM base URL must use https (set TWINRUN_ALLOW_HTTP_LLM=1 for a local proxy)")
         except (ValueError, UnicodeError) as exc:
             raise HTTPException(422, str(exc)) from None
         if not slots.acquire(blocking=False):
@@ -117,7 +136,8 @@ def create_app(output_root=None):
         run_dir = root / Path(request.name).stem / run_id
         try:
             pipeline = Pipeline(request.name, request.source, request.copybooks, request.inputs,
-                                run_dir, public_source=True, replay=request.replay)
+                                run_dir, public_source=True, replay=request.replay,
+                                llm=request.llm.model_dump() if request.llm else None)
         except Exception:
             slots.release()
             raise
