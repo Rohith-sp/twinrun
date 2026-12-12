@@ -28,6 +28,14 @@
 html { scroll-behavior: smooth; scroll-padding-top: 80px; }
 body { position: relative; isolation: isolate; font-family: var(--font); color: var(--ink); background-color: var(--bg);
   line-height: 1.5; -webkit-font-smoothing: antialiased; }
+/* Site backdrop: blue glow at the top over a faint grid that fades out downward. */
+body::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 640px; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(900px 420px at 50% -80px, rgba(26,107,255,.16), transparent 70%),
+    linear-gradient(rgba(26,107,255,.07) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(26,107,255,.07) 1px, transparent 1px) 0 0 / 44px 44px;
+  -webkit-mask-image: linear-gradient(#000 0, #000 220px, transparent 640px);
+  mask-image: linear-gradient(#000 0, #000 220px, transparent 640px); }
 a { color: inherit; }
 code, pre, .mono { font-family: var(--mono); }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
