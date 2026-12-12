@@ -11,3 +11,6 @@ out/
 .superpowers/
 
 eval/results/
+
+# Live evaluation: commit the summaries, not per-run directories
+eval/live*/*/
