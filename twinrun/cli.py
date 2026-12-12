@@ -103,7 +103,7 @@ def main(argv=None):
         if args.command == "eval":
             from twinrun.evaluation import evaluate
             result = evaluate(Path(args.output), replay=args.replay, config_path=args.config,
-                              modules=tuple(m for m in args.modules.split(",") if m), runs=args.runs)
+                              modules=tuple(m for m in args.modules.split(",") if m), samples=args.runs)
             print(json.dumps(result, indent=2))
             return 1 if any(row["status"] == "failed" for row in result["runs"]) else 0
         if args.command in {"report", "review"}:

@@ -61,3 +61,24 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(summary[0]["best"], 1.0)
         self.assertEqual(summary[0]["worst"], 0.5)
         self.assertEqual(summary[0]["median"], 0.75)
+
+
+class EvaluateSignatureTests(unittest.TestCase):
+    def test_sample_count_is_not_shadowed_by_the_run_list(self):
+        from unittest.mock import patch
+        import tempfile
+        from pathlib import Path
+        from twinrun import evaluation
+        calls = []
+        class FakePipeline:
+            def __init__(self, *args, **kwargs):
+                calls.append(kwargs.get("label"))
+                raise ValueError("stop before any work")
+        with tempfile.TemporaryDirectory() as td, \
+             patch.object(evaluation, "shared_corpus", return_value=({"input.dat": "1\n"}, {})), \
+             patch.object(evaluation, "Pipeline", FakePipeline):
+            try:
+                evaluation.evaluate(Path(td), modules=("m1_interest",), samples=2)
+            except ValueError:
+                pass
+        self.assertTrue(calls)
