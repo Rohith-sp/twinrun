@@ -13,6 +13,84 @@ from twinrun.engine import Pipeline, ROOT, write_json
 from twinrun.pipeline import freeze_corpus
 
 
+def hazard_detection(analysis, planted):
+    """Precision/recall against a sample's planted hazard sites."""
+    detected = analysis.get("hazards", [])
+    expected = planted.get("hazards", []) if planted else []
+
+    def matched(item):
+        line = item.get("line", item.get("line_start"))
+        return any(h.get("kind", h.get("class")) == item.get("class")
+                   and item.get("line_start", line) <= h.get("line", line) <= item.get("line_end", line)
+                   for h in detected)
+
+    hits = sum(1 for item in expected if matched(item))
+    return {"planted": len(expected), "detected": len(detected), "matched": hits,
+            "recall": hits / len(expected) if expected else None,
+            "precision": hits / len(detected) if detected else None}
+
+
+def _timestamp(row):
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(row["timestamp"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def run_metrics(result, coverage, ledger_rows):
+    """Extract measured PRD metrics from one retained run."""
+    functions = result.get("functions", [])
+    killed = sum(f.get("mutants", {}).get("killed", 0) for f in functions)
+    total = sum(f.get("mutants", {}).get("total", 0) for f in functions)
+    detail = next((v for k, v in coverage.get("files", {}).items() if k.endswith("program.py")), {})
+    executed = len(detail.get("executed_branches", []))
+    missing = len(detail.get("missing_branches", []))
+    repairs = sum(1 for row in ledger_rows
+                  if row.get("stage") == "repair" and row.get("status") in {"ok", "rejected"})
+    edits = sum(1 for row in ledger_rows
+                if row.get("decision") == "edit"
+                or (row.get("stage") == "review" and row.get("status") == "edit"))
+    tokens = sum((row.get("input_tokens") or 0) + (row.get("output_tokens") or 0) for row in ledger_rows)
+    priced = [row["cost_usd"] for row in ledger_rows if row.get("cost_usd") is not None]
+    times = [stamp for row in ledger_rows if (stamp := _timestamp(row))]
+    return {
+        "mutation_killed": killed, "mutation_total": total,
+        "mutation_score": killed / total if total else None,
+        "branch_coverage": executed / (executed + missing) if executed + missing else None,
+        "repair_attempts": repairs, "manual_edits": edits,
+        "functions_needing_inspection": sum(1 for f in functions
+                                            if f.get("trust") != "TESTED" or f.get("sensitive")),
+        "tokens": tokens, "cost_usd": sum(priced) if priced else None,
+        "cost_unknown_events": sum(1 for row in ledger_rows
+                                   if "input_tokens" in row and row.get("cost_usd") is None),
+        "elapsed_seconds": (max(times) - min(times)).total_seconds() if times else None,
+    }
+
+
+def _run_folder_metrics(folder: Path, result: dict, ledger_rows: list, analysis: dict, planted):
+    coverage = {}
+    python_path = folder / "diff" / "python.json"
+    if python_path.exists():
+        coverage = json.loads(python_path.read_text()).get("coverage") or {}
+    metrics = run_metrics(result, coverage, ledger_rows)
+    if planted:
+        metrics["hazard_detection"] = hazard_detection(analysis, planted)
+    breakdown = {}
+    for function in result.get("functions", []):
+        mismatched = function.get("records", {}).get("mismatched", 0)
+        if not mismatched:
+            continue
+        for hazard in analysis.get("hazards", []):
+            same = hazard.get("paragraph") == function.get("name")
+            in_range = function.get("source_lines", [0, -1])[0] <= hazard.get("line", 0) <= function.get("source_lines", [0, -1])[1]
+            if same or in_range:
+                kind = hazard.get("kind", hazard.get("class"))
+                breakdown[kind] = breakdown.get(kind, 0) + mismatched
+    metrics["divergences_by_hazard_coarse"] = breakdown
+    return metrics
+
+
 def summarize_runs(runs):
     groups = defaultdict(list)
     for row in runs:
@@ -20,10 +98,22 @@ def summarize_runs(runs):
     result = []
     for (module, config), rows in sorted(groups.items()):
         values = [row["parity_ratio"] for row in rows if row.get("parity_ratio") is not None]
+        def mean(key):
+            items = [row[key] for row in rows if row.get(key) is not None]
+            return statistics.mean(items) if items else None
+        def total(key):
+            return sum(row.get(key) or 0 for row in rows)
         result.append({"module": module, "config": config, "runs": len(rows),
                        "failures": sum(row["status"] == "failed" for row in rows),
                        "best": max(values) if values else None, "worst": min(values) if values else None,
-                       "median": statistics.median(values) if values else None})
+                       "median": statistics.median(values) if values else None,
+                       "mean_mutation_score": mean("mutation_score"),
+                       "mean_branch_coverage": mean("branch_coverage"),
+                       "total_tokens": total("tokens"), "total_cost_usd": total("cost_usd"),
+                       "total_repair_attempts": total("repair_attempts"),
+                       "total_manual_edits": total("manual_edits"),
+                       "total_inspected_functions": total("functions_needing_inspection"),
+                       "total_elapsed_seconds": total("elapsed_seconds")})
     return result
 
 
@@ -47,6 +137,7 @@ def evaluate(destination: Path, *, replay=False, config_path=None):
                                     baseline=configuration == "B0", replay=replay, provenance=manifest)
                 row = {"module": module, "config": configuration, "seed": seed, "run_id": run_id,
                        "corpus_sha256": corpus_hash, "run_dir": str(folder)}
+                result = {}
                 try:
                     result = pipeline.run(mutation=configuration != "B0", repair=configuration == "twinrun")
                     row.update(status="ok", parity=result["parity"],
@@ -56,6 +147,15 @@ def evaluate(destination: Path, *, replay=False, config_path=None):
                     # State contains the pipeline's redacted failure, not raw transport details.
                     state = json.loads((folder / "state.json").read_text())
                     row.update(status="failed", error=state.get("error", type(exc).__name__), parity_ratio=None)
+                analysis_path = folder / "analysis.json"
+                ledger_path = folder / "ledger.jsonl"
+                if analysis_path.exists():
+                    analysis = json.loads(analysis_path.read_text())
+                    ledger_rows = ([json.loads(line) for line in ledger_path.read_text().splitlines() if line]
+                                   if ledger_path.exists() else [])
+                    planted_path = sample / "planted-hazards.json"
+                    planted = json.loads(planted_path.read_text()) if planted_path.exists() else None
+                    row.update(_run_folder_metrics(folder, result, ledger_rows, analysis, planted))
                 runs.append(row)
                 write_json(destination / "runs.json", runs)
     summary = summarize_runs(runs)
@@ -72,5 +172,18 @@ def evaluate(destination: Path, *, replay=False, config_path=None):
              "| Module | Configuration | Runs | Failures | Best | Worst | Median |", "|---|---|---:|---:|---:|---:|---:|"]
     for row in summary:
         table.append("| " + " | ".join(str(row[key]) for key in ("module", "config", "runs", "failures", "best", "worst", "median")) + " |")
+    table += ["", "| Module | Config | Mutation | Coverage | Tokens | Cost USD | Repairs | Manual edits | Functions inspected | Elapsed s |",
+              "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for row in summary:
+        def fmt(value):
+            return "n/a" if value is None else f"{value:.3f}" if isinstance(value, float) else str(value)
+        table.append("| " + " | ".join(fmt(row[key]) for key in
+            ("module", "config", "mean_mutation_score", "mean_branch_coverage", "total_tokens",
+             "total_cost_usd", "total_repair_attempts", "total_manual_edits",
+             "total_inspected_functions", "total_elapsed_seconds")) + " |")
+    table += ["", "Hazard detection is reported per run in `runs.json` against each sample's planted hazards.",
+              "`divergences_by_hazard_coarse` counts mismatched records against every hazard present in the",
+              "failing function; it is an upper bound, not causal attribution.",
+              "Cost is `n/a` when no price is configured even though tokens were spent."]
     (destination / "README.md").write_text("\n".join(table) + "\n")
     return {"runs": runs, "summary": summary}
