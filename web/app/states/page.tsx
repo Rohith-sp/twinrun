@@ -31,7 +31,7 @@ export default function StatesPage() {
             <div className={styles.drop}>Drag a .cbl file here, or choose a file</div>
             <button className="btn sm" type="button">Choose file</button>
           </State>
-          <State title="Translating paragraph 3 of 5" text="Gemini drafts the Python. GnuCOBOL runs the original." cob="thinking" pie="thinking">
+          <State title="Translating paragraph 3 of 5" text="The model drafts the Python. GnuCOBOL runs the original." cob="thinking" pie="thinking">
             <div className={styles.bar} role="progressbar" aria-label="Translating"><i /></div>
           </State>
           <State title="The run failed" text="GnuCOBOL could not compile the program. Check the error and try again." cob="alarm" pie="alarm">

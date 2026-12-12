@@ -12,7 +12,7 @@
 .table td:first-child { font: 600 13px var(--mono); color: var(--muted); }
 .out { color: var(--muted); }
 .who { font: 600 12px var(--font); padding: 3px 9px; border-radius: 999px; background: #eef2fa; color: var(--ink); white-space: nowrap; }
-.who[data-who="Gemini"] { background: var(--blue-soft); color: var(--blue-deep); }
+.who[data-who="Model"] { background: var(--blue-soft); color: var(--blue-deep); }
 .who[data-who="Human"] { background: #fdf3df; color: #8a5a10; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
 .haz, .claims { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }

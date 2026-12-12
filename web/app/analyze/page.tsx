@@ -4,6 +4,7 @@ import Link from "next/link";
 import Stepper from "@/components/flow/Stepper";
 import { useSource } from "@/lib/flow";
 import { api, errorMessage, payloadFor } from "@/lib/api";
+import FlowHead from "@/components/flow/FlowHead";
 import s from "@/components/flow/flow.module.css";
 
 const LINE_CAP = 400;
@@ -35,10 +36,11 @@ export default function AnalyzePage() {
   return <>
     <Stepper current={1} />
     <main className={s.page}>
-      <div className={s.head}>
-        <h1>{src ? `Analysis of ${src.name}` : src === undefined ? "Loading program…" : "Nothing to analyze yet"}</h1>
+      <FlowHead title={src ? `Analysis of ${src.name}` : src === undefined ? "Loading program…" : "Nothing to analyze yet"}
+        cob={error ? "alarm" : !src ? "sleepy" : !result ? "thinking" : result.unsupported.length ? "alarm" : "happy"}
+        pie={error ? "alarm" : !src ? "sleepy" : !result ? "thinking" : result.unsupported.length ? "thinking" : "happy"}>
         <p>{src ? "Server analysis expands copybooks and identifies paragraph boundaries, data layout, calls, hazards, and unsupported constructs. These are review hints, not proof of parity." : "Upload a program or load the public sample first."}</p>
-      </div>
+      </FlowHead>
       {!src && src !== undefined && <Link className="btn" href="/upload">Go to upload</Link>}
       {src && !result && !error && <p role="status">Analyzing source on the server…</p>}
       {error && <><p className={s.err} role="alert">{error}</p><div className={s.actions}><button type="button" className="btn" onClick={() => { setError(""); setAttempt(attempt + 1); }}>Retry analysis</button><Link className="btn ghost" href="/upload">Change files</Link></div></>}

@@ -54,6 +54,9 @@
 }
 .headerSelect:hover { border-color: var(--shell-ink-2); }
 .headerSpacer { flex: 1; }
+.headerLink { color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: none; padding: 6px 8px; border-radius: 6px; }
+.headerLink:hover { color: var(--blue-deep); }
+@media (max-width: 900px) { .headerLink { display: none; } }
 .headerButton {
   min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper);
   color: var(--ink-2); font: 600 13px var(--ui); cursor: pointer; white-space: nowrap;
@@ -108,6 +111,7 @@
 .jobKey { font: 600 12px var(--ui); color: var(--ink-3); }
 .jobVal { font: 500 13px/1.5 var(--ui); overflow-wrap: anywhere; font-variant-ligatures: none; margin-top: 4px; }
 .jobVerdict { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; background: var(--paper-2); }
+.verdictPair { display: flex; flex: none; margin: -6px 0; }
 .jobVerdict p { margin: 0; font-size: 15px; }
 
 .section { margin-top: 28px; }

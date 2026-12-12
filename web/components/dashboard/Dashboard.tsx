@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Mascot, { type MascotMood } from "@/components/Mascot";
 import s from "@/app/dashboard/dashboard.module.css";
 import type { Bundle, DemoIndex } from "./types";
 import { STEP_ORDER, jobRC, rcWord, steps, subsetBlocked, type Step, type StepId } from "./steps";
@@ -131,6 +132,8 @@ export default function Dashboard() {
           </select>
         </div>
         <div className={s.headerSpacer} />
+        <Link href="/how" className={s.headerLink}>How it works</Link>
+        <Link href="/upload" className={s.headerLink}>Tool</Link>
         <button type="button" className={s.headerButton} aria-pressed={guide} onClick={() => setGuide(!guide)}>Guide {guide ? "on" : "off"}</button>
         <button type="button" className={cx(s.headerButton, s.primary)} onClick={() => { setView({ kind: "live" }); revealMain(); }}>Run with your key</button>
       </header>
@@ -221,6 +224,7 @@ function JobCard({ bundle, runKey, rc }: { bundle: Bundle; runKey: string; rc: R
       ? `Failed closed at ANALYZE: ${unsupported.length} constructs outside the supported subset (${constructs.slice(0, 4).join(", ")}${constructs.length > 4 ? ", …" : ""}). Nothing was translated.`
       : `Job ended at ${bundle.stage.toUpperCase()}: ${bundle.error ?? "failed"}`
     : res ? `${res.matched}/${res.total} output records identical${res.splits?.holdout ? `, held out ${res.splits.holdout.matched}/${res.splits.holdout.total}` : ""}. ${res.claim}` : `Status ${bundle.status}, at ${bundle.stage}.`;
+  const mood: MascotMood = bundle.status === "running" || bundle.status === "queued" ? "thinking" : rc === 0 ? "proud" : rc === 4 ? "happy" : "alarm";
   return (
     <section className={s.jobCard} aria-label="Job card">
       {([
@@ -230,7 +234,7 @@ function JobCard({ bundle, runKey, rc }: { bundle: Bundle; runKey: string; rc: R
         ["corpus sha256", shortHash(bundle.provenance.corpus_sha256)],
         ["COBOL coverage", res?.cobol_coverage ? `${res.cobol_coverage.covered}/${res.cobol_coverage.total} statements` : "—"],
       ] as [string, string][]).map(([k, v]) => <div key={k} className={s.jobCell}><div className={s.jobKey}>{k}</div><div className={s.jobVal} title={v}>{v}</div></div>)}
-      <div className={s.jobVerdict}><RCBadge rc={rc} word /><p>{verdict.length > 260 ? verdict.slice(0, 258) + "…" : verdict}</p></div>
+      <div className={s.jobVerdict}><span className={s.verdictPair} aria-hidden="true"><Mascot character="cob" mood={mood} size={48} /><Mascot character="pie" mood={mood} size={48} /></span><RCBadge rc={rc} word /><p>{verdict.length > 260 ? verdict.slice(0, 258) + "…" : verdict}</p></div>
     </section>
   );
 }
@@ -243,7 +247,7 @@ function Guide({ bundle, step }: { bundle: Bundle; step: StepId }) {
   switch (step) {
     case "analyze":
       if (a?.unsupported.length) lines.push(`This program uses ${a.unsupported.length} constructs outside TwinRun's translation subset (${[...new Set(a.unsupported.map((u) => u.construct))].slice(0, 4).join(", ")}). ${subsetBlocked(bundle) ? "TwinRun refused translation instead of guessing." : "This run can still verify a candidate against the original COBOL; these warnings are not an execution failure."}`);
-       if (a) lines.push(`Open the PERFORM graph: ${a.paragraphs.length} paragraphs with source and execution evidence. Click a node to read its COBOL.`);
+      if (a) lines.push(`Open the PERFORM graph: ${a.paragraphs.length} paragraphs with source and execution evidence. Click a node to read its COBOL.`);
       if (a?.hazards.length) lines.push(`${a.hazards.length} hazard sites were flagged. The Hazards tab shows each one and, on M1, which of the planted sites were found.`);
       break;
     case "corpus":

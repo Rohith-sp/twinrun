@@ -6,12 +6,12 @@ export const metadata: Metadata = { title: "How TwinRun works" };
 
 const STAGES = [
   { n: "1", name: "Analyze", who: "Deterministic", what: "Parse the COBOL program and copybooks. Build the paragraph table, the PERFORM call graph and a hazard map.", out: "AST, call graph, hazard sites" },
-  { n: "2", name: "Generate inputs", who: "Gemini", what: "Propose test records. Each one is validated against the copybook layout, then frozen and hashed.", out: "Frozen input corpus" },
-  { n: "3", name: "Translate", who: "Gemini", what: "Convert one paragraph at a time, in dependency order, onto a small runtime library that holds COBOL data semantics.", out: "Python per paragraph" },
+  { n: "2", name: "Generate inputs", who: "Model", what: "Propose test records. Each one is validated against the copybook layout, then frozen and hashed.", out: "Frozen input corpus" },
+  { n: "3", name: "Translate", who: "Model", what: "Convert one paragraph at a time, in dependency order, onto a small runtime library that holds COBOL data semantics.", out: "Python per paragraph" },
   { n: "4", name: "Differential run", who: "Deterministic", what: "GnuCOBOL runs the original as the oracle. The Python runs on the same records. Outputs are compared record by record.", out: "Matches and mismatches" },
   { n: "5", name: "Mutation check", who: "Deterministic", what: "Inject small bugs into the Python and see whether the tests catch them. Weak tests are reported, not hidden.", out: "Mutants killed / total" },
   { n: "6", name: "Classify", who: "Deterministic", what: "Turn the evidence into a verdict and a trust label for each paragraph.", out: "Verdict, trust label" },
-  { n: "7", name: "Repair loop", who: "Gemini", what: "On a mismatch, ask for a fix with the failing records attached. Bounded number of tries.", out: "Revised Python" },
+  { n: "7", name: "Repair loop", who: "Model", what: "On a mismatch, ask for a fix with the failing records attached. Bounded number of tries.", out: "Revised Python" },
   { n: "8", name: "Review", who: "Human", what: "Accept, edit or reject each paragraph, with the evidence next to the code.", out: "Decision log" },
   { n: "9", name: "Evidence pack", who: "Deterministic", what: "Export the report, decision log, per-record ledger and provenance.", out: "Downloadable pack" },
 ] as const;
@@ -36,7 +36,7 @@ export default function How() {
 
       <section aria-labelledby="pipe">
         <h2 id="pipe">The pipeline</h2>
-        <p className={s.sub}>Gemini steps produce proposals. Deterministic steps produce every verdict. Step 8 is a human decision.</p>
+        <p className={s.sub}>Model steps produce proposals. Deterministic steps produce every verdict. Step 8 is a human decision.</p>
         <div className={s.tableWrap}>
           <table className={s.table}>
             <thead><tr><th>#</th><th>Stage</th><th>Done by</th><th>What happens</th><th>Produces</th></tr></thead>
@@ -68,7 +68,7 @@ export default function How() {
             <li><b>Parity on tested inputs.</b> Same records in, same records out, across both runs.</li>
             <li><b>Not a proof of equivalence.</b> Inputs that were not run are not covered.</li>
             <li><b>Trust label.</b> Reflects how strong the tests are, including how many injected bugs they caught.</li>
-            <li><b>No model-made verdicts.</b> Gemini output is only ever data that gets executed and checked.</li>
+            <li><b>No model-made verdicts.</b> Model output is only ever data that gets executed and checked.</li>
           </ul>
         </div>
       </section>

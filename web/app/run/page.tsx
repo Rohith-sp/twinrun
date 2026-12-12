@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Stepper from "@/components/flow/Stepper";
-import Mascot from "@/components/Mascot";
+import FlowHead from "@/components/flow/FlowHead";
 import { saveRun, useRunId, useSource } from "@/lib/flow";
 import { api, errorMessage, payloadFor, pollRun, type Run } from "@/lib/api";
 import s from "@/components/flow/flow.module.css";
@@ -37,7 +37,7 @@ export default function RunPage() {
   return <>
     <Stepper current={2} />
     <main className={s.page}>
-      <div className={s.head}><h1>Translate, run both, diff</h1><p>{source ? `${source.name}: original COBOL and translated Python execute against the same inputs. Only server-reported results appear here.` : "Upload a program or load the sample first."}</p></div>
+      <FlowHead title="Translate, run both, diff" cob={run?.status === "failed" ? "alarm" : run?.status === "completed" ? "proud" : id ? "thinking" : source ? "happy" : "sleepy"}><p>{source ? `${source.name}: original COBOL and translated Python execute against the same inputs. Only server-reported results appear here.` : "Upload a program or load the sample first."}</p></FlowHead>
       {source === undefined && <p role="status">Loading program…</p>}
       {source === null && <Link className="btn" href="/upload">Go to upload</Link>}
       {source && <section className={s.panel}>
@@ -53,7 +53,6 @@ export default function RunPage() {
       </section>}
       {error && <div><p className={s.err} role="alert">{error}</p>{id && run?.status !== "failed" && <button type="button" className="btn ghost" onClick={() => { setError(""); setRetry(retry + 1); }}>Reconnect to run</button>}</div>}
       {id && <div className={s.runTop}>
-        <Mascot character="pie" mood={run?.status === "failed" ? "alarm" : run?.status === "completed" ? "proud" : "thinking"} size={72} />
         <div aria-live="polite"><p>{run?.status ?? "Connecting"} · {run?.stage || "Waiting for server"}</p><small>Run {id}</small>{run?.result && <p>{run.result.matched} / {run.result.total} records matched · {run.result.replayed ? "recorded translation replay" : "live translation"}</p>}</div>
       </div>}
       {run?.ledger?.length ? <section className={s.panel}><h2>Run ledger</h2><pre className={s.json}>{JSON.stringify(run.ledger, null, 2)}</pre></section> : null}

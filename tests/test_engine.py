@@ -43,8 +43,10 @@ class EngineTests(unittest.TestCase):
             pipeline = Pipeline("x.cbl", SOURCE, {}, {}, Path(td), public_source=True)
             pipeline.analysis = {"unsupported": [{"line": 1, "construct": "BINARY"}],
                                  "expanded_source": SOURCE, "paragraphs": []}
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ValueError) as caught:
                 pipeline.translate()
+            # web/components/dashboard/steps.ts (subsetBlocked) matches this prefix.
+            self.assertTrue(str(caught.exception).startswith("Unsupported COBOL"))
 
     def make_passing_pipeline(self, folder):
         pipeline = Pipeline("fee.cbl", SOURCE, {}, {}, folder, public_source=True)

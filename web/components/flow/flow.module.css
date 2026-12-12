@@ -10,6 +10,11 @@
 .stepper li[data-state="current"] a span { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 0 0 4px rgba(26,107,255,.16); }
 
 .page { max-width: 1280px; margin: 0 auto; padding: 40px 24px 96px; display: grid; gap: 24px; }
+.headRow { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.headRow .head { min-width: 0; }
+.pair { display: flex; gap: 4px; flex: none; }
+.page > :global(.btn) { justify-self: start; }
+@media (max-width: 640px) { .headRow { flex-direction: column-reverse; align-items: flex-start; gap: 12px; } }
 .head h1 { font-size: clamp(28px, 3.4vw, 40px); letter-spacing: -.03em; margin: 0 0 8px; }
 .head p { margin: 0; color: var(--muted); max-width: 64ch; line-height: 1.55; }
 .head .connection { margin-top: 12px; font-size: 14px; }

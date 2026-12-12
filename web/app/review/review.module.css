@@ -405,3 +405,7 @@
   .swap, .done { animation: none; }
   .ringFill, .meter i, .pitem { transition: none; }
 }
+
+.statusRow { display: flex; align-items: center; gap: 12px; }
+.statusRow .reviewStatus { margin: 0; }
+.statusPair { display: flex; flex: none; }

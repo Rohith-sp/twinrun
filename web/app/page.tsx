@@ -17,7 +17,7 @@ function LogoMark() {
 }
 
 const FEATURES = [
-  { t: "Paragraph-by-paragraph translation", d: "Gemini converts one COBOL paragraph at a time, in dependency order, onto a runtime library that holds COBOL data rules.", s: "demo" },
+  { t: "Paragraph-by-paragraph translation", d: "The model converts one COBOL paragraph at a time, in dependency order, onto a runtime library that holds COBOL data rules.", s: "demo" },
   { t: "Record-by-record diff", d: "GnuCOBOL output and Python output compared per record, with the field, expected value and actual value for each difference.", s: "demo" },
   { t: "Mutation check", d: "Small bugs are injected into the Python to see whether the tests notice. Surviving mutants lower the trust label.", s: "demo" },
   { t: "Trust labels", d: "Each paragraph gets a label from fixed rules over the run evidence. No model decides a verdict.", s: "demo" },
@@ -25,7 +25,7 @@ const FEATURES = [
   { t: "Evidence pack", d: "Export the report, decision log and per-record results as one downloadable pack.", s: "demo" },
   { t: "Hazard map", d: "The analyzer flags rounding, truncation, packed fields, signs, dates and error paths before translation.", s: "demo" },
   { t: "Sensitive-function sign-off", d: "Functions touching money, dates or sign handling need an explicit sign-off and a typed reason.", s: "demo" },
-  { t: "Bounded repair loop", d: "On a mismatch, Gemini proposes a fix. A fix counts only if it passes both checks again, within a retry limit.", s: "demo" },
+  { t: "Bounded repair loop", d: "On a mismatch, the model proposes a fix. A fix counts only if it passes both checks again, within a retry limit.", s: "demo" },
   { t: "Run ledger and replay", d: "Every run, retry and failure is logged. Recorded runs can be replayed without a network and are labelled as such.", s: "demo" },
 ] as const;
 
@@ -68,7 +68,7 @@ export default function Home() {
         <h2 {...rv} className={`${styles.h2} ${styles.reveal}`}>Five steps from legacy source to a reviewable verdict.</h2>
         <ol className={styles.steps} data-steps="">
           <li {...si(0)}><h3>Parse</h3><p>Split the COBOL program into paragraphs so each unit can be checked on its own.</p></li>
-          <li {...si(1)}><h3>Translate</h3><p>Gemini drafts Python for each paragraph, keeping the original structure.</p></li>
+          <li {...si(1)}><h3>Translate</h3><p>The model drafts Python for each paragraph, keeping the original structure.</p></li>
           <li {...si(2)}><h3>Run both</h3><p>GnuCOBOL executes the original and Python executes the translation, on the same input records.</p></li>
           <li {...si(3)}><h3>Diff</h3><p>Every output record is compared. Matches pass, mismatches are listed with both values.</p></li>
           <li {...si(4)}><h3>Review</h3><p>You accept, edit or reject each paragraph. Nothing ships without a human decision.</p></li>

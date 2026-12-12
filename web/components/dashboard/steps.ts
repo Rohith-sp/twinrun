@@ -28,6 +28,7 @@ export const STEP_ORDER: { id: StepId; name: string; what: string }[] = [
 const ran = (b: Bundle, stage: string) => b.ledger.some((r) => r.stage === stage);
 const failedAt = (b: Bundle, stage: string) => b.status === "failed" && b.stage === stage;
 
+// Keep in step with the ValueError raised in twinrun/engine.py translate(); tests/test_engine.py pins it.
 export const subsetBlocked = (b: Bundle) =>
   b.status === "failed" && !!b.analysis?.unsupported.length &&
   !!b.error?.startsWith("Unsupported COBOL");

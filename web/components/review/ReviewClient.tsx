@@ -6,6 +6,8 @@ import { useRunId, useSource } from "@/lib/flow";
 import { api, downloadEvidence, errorMessage, latestDecisions, pollRun, validateDecision, type Decision, type Run, type RunFunction } from "@/lib/api";
 import s from "@/app/review/review.module.css";
 import f from "@/components/flow/flow.module.css";
+import FlowHead from "@/components/flow/FlowHead";
+import Mascot, { type MascotMood } from "@/components/Mascot";
 import Code from "./Code";
 import TopBar from "./TopBar";
 
@@ -135,7 +137,7 @@ export default function ReviewClient() {
     catch (error) { setError(errorMessage(error)); }
   }
   if (!id) return <><TopBar complete={false} onExport={() => setError("Complete a run before exporting evidence.")} /><main className={f.page}>
-    <div className={f.head}><h1>{id === undefined ? "Loading review…" : "No run to review yet"}</h1><p>Run your program first. Review only shows actual server results.</p></div>
+    <FlowHead title={id === undefined ? "Loading review…" : "No run to review yet"} cob="sleepy"><p>Run your program first. Review only shows actual server results.</p></FlowHead>
     {error && <p className={f.err} role="alert">{error}</p>}
     <div className={f.actions}><Link href="/upload" className="btn">Upload a program</Link><Link href="/run" className="btn ghost">Go to run</Link></div>
   </main></>;
@@ -145,6 +147,7 @@ export default function ReviewClient() {
   const decisions = latestDecisions(run?.decisions ?? []);
   const decided = functions.filter((item) => decisions[item.id]).length;
   const complete = functions.length > 0 && decided === functions.length;
+  const mood: MascotMood = run?.status === "failed" || error ? "alarm" : complete ? "proud" : ready ? "happy" : "thinking";
   return <div className={s.page}>
     <TopBar complete={complete} onExport={() => void exportPack()} />
     <div className={s.shell}>
@@ -156,7 +159,10 @@ export default function ReviewClient() {
         <div className={s.railFoot}><p className={s.railMeta}>Run {id}</p><Link href="/run" className="btn ghost sm">Run configuration</Link></div>
       </aside>
       <main className={s.main}>
+        <div className={s.statusRow}>
+          <span className={s.statusPair} aria-hidden="true"><Mascot character="cob" mood={mood} size={56} /><Mascot character="pie" mood={mood} size={56} /></span>
         <p className={s.reviewStatus} role="status">{live || (ready ? "Review server evidence and record your decisions." : `${run?.status || "Connecting"} · ${run?.stage || "Fetching run"}`)}</p>
+        </div>
         {complete && <p className={f.notice}>All {functions.length} functions have a recorded decision. Review complete does not mean every function was accepted or every behavior was tested.</p>}
         {error && <div className={s.realSection}><p className={f.err} role="alert">{error}</p><button type="button" className="btn ghost sm" onClick={() => { setError(""); setRevision(revision + 1); }}>Refresh server state</button></div>}
         {fn && <FunctionReview key={`${fn.id}:${fn.python}`} fn={fn} busy={busy || !ready} onDecision={record} />}

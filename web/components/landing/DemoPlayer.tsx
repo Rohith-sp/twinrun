@@ -8,7 +8,7 @@ type Scene = { step: string; cap: string; cobol: string[]; py: string[]; status:
 const SCENES: Scene[] = [
   { step: "Upload", cap: "Drop in a COBOL batch program and its input records.", tone: "info", status: "PAYROLL-CALC.cbl · 5 paragraphs · 1,200 records",
     cobol: ["CALC-TAX.", "    COMPUTE WS-TAX ROUNDED", "        = WS-GROSS * 0.0725."], py: ["", "waiting for translation", ""] },
-  { step: "Translate", cap: "Gemini drafts Python one paragraph at a time.", tone: "info", status: "CALC-TAX · translating…",
+  { step: "Translate", cap: "The model drafts Python one paragraph at a time.", tone: "info", status: "CALC-TAX · translating…",
     cobol: ["CALC-TAX.", "    COMPUTE WS-TAX ROUNDED", "        = WS-GROSS * 0.0725."], py: ["def calc_tax(s):", "    s.tax = round(s.gross * D('0.0725'), 2)", ""] },
   { step: "Run both", cap: "GnuCOBOL runs the original. Python runs on the same inputs.", tone: "info", status: "1,200 records through each side",
     cobol: ["run by GnuCOBOL 3.2", "1,200 records", "output: tax.dat"], py: ["run by Python 3", "1,200 records", "output: tax.out"] },
