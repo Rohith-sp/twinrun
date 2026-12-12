@@ -12,6 +12,16 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(result["recall"], 0.5)
         self.assertEqual(result["detected"], 2)
 
+    def test_hazard_detection_uses_source_map_for_unexpanded_coordinates(self):
+        analysis = {"hazards": [{"kind": "ROUNDED", "line": 8}], "source_map": [
+            {"file": "<source>", "line": 1}, {"file": "<source>", "line": 2},
+            {"file": "<source>", "line": 3}, {"file": "<source>", "line": 4},
+            {"file": "<source>", "line": 5}, {"file": "<source>", "line": 6},
+            {"file": "<source>", "line": 7}, {"file": "<source>", "line": 8},
+        ]}
+        planted = {"hazards": [{"class": "ROUNDED", "line_start": 8, "line_end": 8}]}
+        self.assertEqual(hazard_detection(analysis, planted, analysis["source_map"])["matched"], 1)
+
     def test_run_metrics_aggregates_mutation_coverage_ledger_and_review(self):
         result = {"functions": [
             {"trust": "PARTIAL", "sensitive": True, "branch_coverage": 0.5,

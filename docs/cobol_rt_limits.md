@@ -126,7 +126,9 @@ text = move("AB", "X(4)")                              # "AB  "
   returns unchanged `current`; callers must supply it. Unsigned assignment
   discards the sign. This policy needs oracle checking before fidelity claims.
 - `add`, `subtract`, `multiply`: exact finite decimal arithmetic, independent
-  of ambient Decimal precision. `divide(left, right, target=None,
+  of ambient Decimal precision. `compare(left, right)` returns -1/0/1 using
+  numeric ordering for numeric pairs and space-padded byte ordering for text;
+  it is not a full COBOL collating-sequence implementation. `divide(left, right, target=None,
   rounded=False)` is exact for terminating fractions; repeating fractions
   require a receiver PIC and are quantized to its scale using integer division.
   Zero divisor raises `ZeroDivisionError`. Division does not implement an

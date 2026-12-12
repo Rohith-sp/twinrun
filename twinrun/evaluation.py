@@ -13,15 +13,29 @@ from twinrun.engine import Pipeline, ROOT, write_json
 from twinrun.pipeline import freeze_corpus
 
 
-def hazard_detection(analysis, planted):
-    """Precision/recall against a sample's planted hazard sites."""
+def hazard_detection(analysis, planted, source_map=None):
+    """Precision/recall against a sample's planted hazard sites.
+
+    Planted samples use unexpanded source coordinates; analysis hazards use
+    expanded-source lines. ``source_map`` translates between them.
+    """
     detected = analysis.get("hazards", [])
     expected = planted.get("hazards", []) if planted else []
+    expanded = {}
+    if source_map:
+        for index, origin in enumerate(source_map, start=1):
+            if origin.get("file") == "<source>":
+                expanded.setdefault(origin.get("line"), []).append(index)
+
+    def candidate_lines(item):
+        if expanded:
+            start, end = item.get("line_start"), item.get("line_end")
+            return [line for origin in range(start, end + 1) for line in expanded.get(origin, [])]
+        return list(range(item.get("line_start", item.get("line")), item.get("line_end", item.get("line_start", item.get("line"))) + 1))
 
     def matched(item):
-        line = item.get("line", item.get("line_start"))
-        return any(h.get("kind", h.get("class")) == item.get("class")
-                   and item.get("line_start", line) <= h.get("line", line) <= item.get("line_end", line)
+        lines = candidate_lines(item)
+        return any(h.get("kind", h.get("class")) == item.get("class") and h.get("line") in lines
                    for h in detected)
 
     hits = sum(1 for item in expected if matched(item))
@@ -75,7 +89,7 @@ def _run_folder_metrics(folder: Path, result: dict, ledger_rows: list, analysis:
         coverage = json.loads(python_path.read_text()).get("coverage") or {}
     metrics = run_metrics(result, coverage, ledger_rows)
     if planted:
-        metrics["hazard_detection"] = hazard_detection(analysis, planted)
+        metrics["hazard_detection"] = hazard_detection(analysis, planted, analysis.get("source_map"))
     breakdown = {}
     for function in result.get("functions", []):
         mismatched = function.get("records", {}).get("mismatched", 0)
@@ -182,6 +196,9 @@ def evaluate(destination: Path, *, replay=False, config_path=None):
              "total_cost_usd", "total_repair_attempts", "total_manual_edits",
              "total_inspected_functions", "total_elapsed_seconds")) + " |")
     table += ["", "Hazard detection is reported per run in `runs.json` against each sample's planted hazards.",
+              "Planted lists name key sites, not every hazard the analyzer may legitimately flag, so",
+              "precision is a lower bound and recall is the primary measure. `source_map` translates",
+              "unexpanded planted coordinates to expanded analysis lines.",
               "`divergences_by_hazard_coarse` counts mismatched records against every hazard present in the",
               "failing function; it is an upper bound, not causal attribution.",
               "Cost is `n/a` when no price is configured even though tokens were spent."]
