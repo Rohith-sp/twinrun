@@ -129,6 +129,7 @@ export default function Dashboard() {
         <button type="button" className={s.headerButton} aria-pressed={guide} onClick={() => setGuide(!guide)}>Guide {guide ? "on" : "off"}</button>
         <button type="button" className={cx(s.headerButton, s.primary)} onClick={() => { setView({ kind: "live" }); revealMain(); }}>Run with your key</button>
       </header>
+      {index?.modules[module] && <p className={s.moduleNote}><b>{index.modules[module].title.split(" · ")[0]}:</b> {index.modules[module].summary} Recorded runs. TwinRun refuses constructs it cannot yet verify.</p>}
 
       <button type="button" className={s.mobileSteps} aria-expanded={navOpen} aria-controls="job-navigation"
         onClick={() => setNavOpen(!navOpen)}>

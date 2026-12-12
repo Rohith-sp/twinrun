@@ -43,6 +43,8 @@
   min-height: 80px; padding: 12px 24px; background: var(--paper); color: var(--ink);
   border-bottom: 1px solid var(--rule);
 }
+.moduleNote { flex: none; margin: 0; padding: 8px 24px; font-size: 13px; line-height: 1.45; color: var(--ink-2, var(--ink)); background: var(--paper-2); border-bottom: 1px solid var(--rule); }
+.moduleNote b { font-weight: 700; }
 .brand { display: flex; align-items: center; gap: 10px; font: 700 17px var(--ui); letter-spacing: -0.01em; color: inherit; text-decoration: none; white-space: nowrap; }
 .brand svg { width: 26px; height: 26px; color: var(--blue); }
 .headerGroup { display: grid; gap: 4px; min-width: 0; flex: 1; max-width: 310px; }
