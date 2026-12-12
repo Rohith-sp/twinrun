@@ -1,3 +1,10 @@
+/** Canonical mascot moods per app state; /states renders from the same table. */
+export const STATE_MOODS = {
+  empty: { cob: "sleepy", pie: null },
+  translating: { cob: "thinking", pie: "thinking" },
+  compileFailed: { cob: "alarm", pie: null },
+  reviewed: { cob: "proud", pie: "proud" },
+} as const satisfies Record<string, Moods>;
 export type Mood = "happy" | "thinking" | "alarm" | "sleepy" | "proud";
 /** `pie: null` means no Python exists yet, so Pie is not shown. */
 export type Moods = { cob: Mood; pie: Mood | null };
@@ -14,10 +21,15 @@ export function analyzeMoods(s: { error: boolean; hasSource: boolean; analyzed: 
 
 export function runMoods(s: { hasSource: boolean; started: boolean; status?: string; error?: string; matched?: number; total?: number }): Moods {
   if (s.status === "failed") {
-    return /compil|cobc|unsupported cobol/i.test(s.error ?? "") ? { cob: "alarm", pie: null } : { cob: "happy", pie: "alarm" };
+    // Backend raises "Unsupported COBOL constructs: ..." (engine.py translate()); cobc output is not a distinct error string.
+    // Any other failure cause is unknown, so nobody is blamed: Cob stays calm, Pie stays hidden, the error banner speaks.
+    if (/^unsupported cobol|compil|cobc/i.test(s.error ?? "")) return { cob: "alarm", pie: null };
+    if (/translat|model|gateway/i.test(s.error ?? "")) return { cob: "happy", pie: "alarm" };
+    return { cob: "happy", pie: null };
   }
   if (s.status === "completed") {
-    return s.matched !== undefined && s.total !== undefined && s.matched < s.total ? { cob: "happy", pie: "alarm" } : { cob: "proud", pie: "proud" };
+    if (s.matched === undefined || s.total === undefined) return { cob: "happy", pie: null }; // no evidence, no celebration
+    return s.matched < s.total ? { cob: "happy", pie: "alarm" } : { cob: "proud", pie: "proud" };
   }
   if (s.started) return { cob: "thinking", pie: "thinking" };
   return { cob: s.hasSource ? "happy" : "sleepy", pie: null };

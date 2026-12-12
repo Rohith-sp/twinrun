@@ -15,8 +15,17 @@ test("run: mismatch alarms Pie, not Cob", () => {
 test("run: compile failure alarms Cob only", () => {
   assert.deepEqual(runMoods({ hasSource: true, started: true, status: "failed", error: "cobc compile error" }), { cob: "alarm", pie: null });
 });
+test("run: completed without result is not celebrated", () => {
+  assert.deepEqual(runMoods({ hasSource: true, started: true, status: "completed" }), { cob: "happy", pie: null });
+});
+test("run: unknown failure blames nobody", () => {
+  assert.deepEqual(runMoods({ hasSource: true, started: true, status: "failed", error: "disk full" }), { cob: "happy", pie: null });
+});
+test("run: unsupported COBOL alarms Cob only", () => {
+  assert.deepEqual(runMoods({ hasSource: true, started: true, status: "failed", error: "Unsupported COBOL constructs: []" }), { cob: "alarm", pie: null });
+});
 test("run: translation failure alarms Pie", () => {
-  assert.deepEqual(runMoods({ hasSource: true, started: true, status: "failed", error: "model returned invalid code" }), { cob: "happy", pie: "alarm" });
+  assert.deepEqual(runMoods({ hasSource: true, started: true, status: "failed", error: "model translation returned invalid code" }), { cob: "happy", pie: "alarm" });
 });
 test("review follows selected function", () => {
   assert.equal(reviewMoods({ failed: false, ready: true, complete: false, mismatches: 2 }).pie, "alarm");

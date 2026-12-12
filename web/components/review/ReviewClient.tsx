@@ -148,7 +148,7 @@ export default function ReviewClient() {
   const decisions = latestDecisions(run?.decisions ?? []);
   const decided = functions.filter((item) => decisions[item.id]).length;
   const complete = functions.length > 0 && decided === functions.length;
-  const m = reviewMoods({ failed: run?.status === "failed" || !!error, ready, complete, mismatches: fn?.records.mismatched ?? 0 });
+  const m = reviewMoods({ failed: run?.status === "failed", ready, complete, mismatches: fn?.records.mismatched ?? 0 });
   return <div className={s.page}>
     <TopBar complete={complete} onExport={() => void exportPack()} />
     <div className={s.shell}>

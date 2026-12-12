@@ -38,7 +38,7 @@ export default function AnalyzePage() {
     <Stepper current={1} />
     <main className={s.page}>
       <FlowHead title={src ? `Analysis of ${src.name}` : src === undefined ? "Loading program…" : "Nothing to analyze yet"}
-        cob={analyzeMoods({ error: !!error, hasSource: !!src, analyzed: !!result, unsupported: result?.unsupported.length ?? 0 }).cob}>
+        cob={analyzeMoods({ error: false, hasSource: !!src, analyzed: !!result, unsupported: result?.unsupported.length ?? 0 }).cob}>
         <p>{src ? "Server analysis expands copybooks and identifies paragraph boundaries, data layout, calls, hazards, and unsupported constructs. These are review hints, not proof of parity." : "Upload a program or load the public sample first."}</p>
       </FlowHead>
       {!src && src !== undefined && <Link className="btn" href="/upload">Go to upload</Link>}
