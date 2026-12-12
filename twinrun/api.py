@@ -4,6 +4,7 @@ import ast
 import io
 import json
 import os
+import hmac
 import re
 import threading
 import uuid
@@ -11,7 +12,7 @@ import zipfile
 from pathlib import Path
 from typing import Literal
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -137,7 +138,11 @@ def create_app(output_root=None):
         return state
 
     @app.post("/api/runs/{run_id}/decisions")
-    def decide(run_id: str, decision: Decision):
+    def decide(run_id: str, decision: Decision, x_review_token: str | None = Header(default=None)):
+        # Optional shared-secret gate: set TWINRUN_REVIEW_TOKEN so only holders can record decisions.
+        required = os.getenv("TWINRUN_REVIEW_TOKEN")
+        if required and not hmac.compare_digest(x_review_token or "", required):
+            raise HTTPException(401, "Review token required")
         folder = locate(run_id)
         lock = locks.setdefault(run_id, threading.Lock())
         if not lock.acquire(blocking=False):

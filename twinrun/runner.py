@@ -101,8 +101,10 @@ class Sandbox:
         except FileNotFoundError as exc:
             raise RuntimeError("Docker is required to execute programs safely") from exc
         if process.returncode != 0:
-            return failure(status="environment_error", exit_code=process.returncode,
-                           stderr=process.stderr.decode(errors="replace")[-4000:])
+            detail = process.stderr.decode(errors="replace")[-4000:]
+            if "No space left" in detail:
+                detail = "Sandbox scratch space (32 MB /work) exhausted: program, inputs and outputs are too large.\n" + detail
+            return failure(status="environment_error", exit_code=process.returncode, stderr=detail)
         try:
             result = json.loads(process.stdout)
             return result if isinstance(result, list) else [result]
