@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import s from "@/app/dashboard/dashboard.module.css";
 import type { Bundle, DemoIndex } from "./types";
 import { STEP_ORDER, jobRC, rcWord, steps, subsetBlocked, type Step, type StepId } from "./steps";
@@ -102,10 +101,6 @@ export default function Dashboard() {
     <div className={s.root} data-dashboard data-nav-open={navOpen}>
       <a href="#dashboard-main" className={s.skip}>Skip to run evidence</a>
       <header className={s.header}>
-        <Link href="/" className={s.brand} aria-label="TwinRun home">
-          <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="6" width="14" height="28" rx="7" fill="currentColor" /><rect x="23" y="6" width="14" height="28" rx="7" fill="currentColor" opacity=".55" /></svg>
-          TwinRun
-        </Link>
         <div className={s.headerGroup}>
           <label className={s.headerLabel} htmlFor="mod">Module</label>
           <select id="mod" className={s.headerSelect} value={module} onChange={(e) => changeModule(e.target.value)}>
@@ -131,8 +126,6 @@ export default function Dashboard() {
           </select>
         </div>
         <div className={s.headerSpacer} />
-        <Link href="/how" className={s.headerLink}>How it works</Link>
-        <Link href="/upload" className={s.headerLink}>Tool</Link>
         <button type="button" className={s.headerButton} aria-pressed={guide} onClick={() => setGuide(!guide)}>Guide {guide ? "on" : "off"}</button>
         <button type="button" className={cx(s.headerButton, s.primary)} onClick={() => { setView({ kind: "live" }); revealMain(); }}>Run with your key</button>
       </header>

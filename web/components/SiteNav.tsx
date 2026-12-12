@@ -16,8 +16,6 @@ const LINKS = [
 
 export default function SiteNav() {
   const path = usePathname();
-  // The dashboard brings its own shell.
-  if (path.startsWith("/dashboard")) return null;
   return (
     <header className={s.bar}>
       <nav className={s.inner} aria-label="Primary">
