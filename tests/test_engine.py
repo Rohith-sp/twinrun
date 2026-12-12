@@ -60,7 +60,8 @@ class EngineTests(unittest.TestCase):
             pipeline = self.make_passing_pipeline(Path(td))
             bad = {"status": "environment_error", "stdout": "", "stderr": "Docker unavailable",
                    "files": {}, "exit_code": 125}
-            with patch.object(pipeline, "execute", return_value=(bad, bad, {"parity": False})):
+            with patch.object(pipeline, "run_oracle", return_value=bad), \
+                 patch.object(pipeline.sandbox, "run_many", side_effect=lambda stage, jobs: [bad] * len(jobs)):
                 results = pipeline.mutate()
             self.assertTrue(results)
             self.assertEqual(results[0]["status"], "invalid")

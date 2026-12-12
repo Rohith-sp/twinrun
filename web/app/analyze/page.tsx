@@ -6,6 +6,8 @@ import { useSource } from "@/lib/flow";
 import { api, errorMessage, payloadFor } from "@/lib/api";
 import s from "@/components/flow/flow.module.css";
 
+const LINE_CAP = 400;
+
 type Analysis = {
   expanded_source: string;
   paragraphs: { name: string; start: number; end: number; reads: string[]; writes: string[] }[];
@@ -26,7 +28,10 @@ export default function AnalyzePage() {
       .then(setResult).catch((error) => { if (!controller.signal.aborted) setError(errorMessage(error)); });
     return () => controller.abort();
   }, [src, attempt]);
-  const lines = (result?.expanded_source || src?.text || "").split(/\r?\n/);
+  const [showAll, setShowAll] = useState(false);
+  const allLines = (result?.expanded_source || src?.text || "").split(/\r?\n/);
+  const lines = showAll ? allLines : allLines.slice(0, LINE_CAP);
+  const hazardLines = new Set(result?.hazards.map((h) => h.line));
   return <>
     <Stepper current={1} />
     <main className={s.page}>
@@ -60,7 +65,8 @@ export default function AnalyzePage() {
           </section>
           <div className={s.code}>
             <div className={s.codeHead}><span>Expanded source</span><span>hazard lines highlighted</span></div>
-            <pre className={s.codeBody}>{lines.map((line, i) => <div key={i} className={s.ln} data-hz={result.hazards.some((h) => h.line === i + 1) || undefined}><i>{i + 1}</i><span>{line}</span></div>)}</pre>
+            <pre className={s.codeBody}>{lines.map((line, i) => <div key={i} className={s.ln} data-hz={hazardLines.has(i + 1) || undefined}><i>{i + 1}</i><span>{line}</span></div>)}</pre>
+            {allLines.length > LINE_CAP && !showAll && <button type="button" className="btn ghost" onClick={() => setShowAll(true)}>Show all {allLines.length} lines</button>}
           </div>
         </div>
         <div className={s.actions}><Link className="btn" href="/run">Continue to translate and run</Link><Link className="btn ghost" href="/upload">Change files</Link></div>

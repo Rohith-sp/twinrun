@@ -21,7 +21,8 @@ def load_env(path=None):
                 continue
             name, value = line.removeprefix("export ").split("=", 1)
             if name.strip() in {*KEY_VARIABLES, "GEMINI_MODEL", "TWINRUN_PROVIDER", "TWINRUN_MODEL",
-                                "TWINRUN_BASE_URL", "TWINRUN_FORCE_429", "TWINRUN_OUTPUT"}:
+                                "TWINRUN_BASE_URL", "TWINRUN_FORCE_429", "TWINRUN_OUTPUT",
+                                "TWINRUN_PRICE_INPUT_PER_M", "TWINRUN_PRICE_OUTPUT_PER_M", "TWINRUN_REVIEW_TOKEN"}:
                 os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
 
 

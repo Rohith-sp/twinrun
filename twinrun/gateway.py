@@ -191,7 +191,7 @@ def _strip_fences(text):
 
 class GeminiGateway:
     def __init__(self, api_key, model, *, transport=_transport, attempts=5, cache_dir=None,
-                 ledger=None, pricing=None, timeout=30, base_delay=1, max_delay=30,
+                 ledger=None, pricing=None, timeout=120, base_delay=1, max_delay=30,
                  max_attempts=None, replay=False, provider="gemini", base_url=None):
         if provider not in PROVIDERS:
             raise ValueError(f"unknown provider {provider!r}")
@@ -241,7 +241,9 @@ class GeminiGateway:
                 self._record(stage, **common, attempt=0, status="failed", error="InvalidCache")
                 raise SchemaValidationError("Cached response is invalid") from None
             self._record(stage, **common, attempt=0, status="replayed" if replay else "cached",
-                         prerecorded=bool(replay), input_tokens=0, output_tokens=0, cost_usd=0, latency_ms=0)
+                         prerecorded=bool(replay), input_tokens=0, output_tokens=0, cost_usd=0, latency_ms=0,
+                         original_input_tokens=cached.get("input_tokens", 0),
+                         original_output_tokens=cached.get("output_tokens", 0))
             return text
         if replay:
             self._record(stage, **common, attempt=0, status="failed", error="CacheMiss", prerecorded=True)
@@ -298,7 +300,8 @@ class GeminiGateway:
                     # Atomic rename prevents a concurrent reader observing half a response.
                     import tempfile
                     with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as stream:
-                        json.dump({"text": text}, stream)
+                        json.dump({"text": text, "input_tokens": usage_fields["input_tokens"],
+                                   "output_tokens": usage_fields["output_tokens"]}, stream)
                         temporary = stream.name
                     os.replace(temporary, path)
                 return text

@@ -75,8 +75,8 @@ export default function How() {
 
       <section className={s.cta}>
         <h2>See it on a sample program</h2>
-        <p>The tool opens with a payroll program and mock data. No upload needed.</p>
-        <Link className="btn" href="/review">Open the tool</Link>
+        <p>Load the bundled sample or upload your own COBOL, then review each translated function.</p>
+        <Link className="btn" href="/upload">Open the tool</Link>
       </section>
     </main>
   );

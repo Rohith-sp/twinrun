@@ -591,12 +591,23 @@ twinrun/
   web/                   Next.js review UI and landing page (the real front end)
 ```
 
-### 15.2 Brief compliance matrix
+### 15.2 Language decision: Python core, no Rust
+
+The backend stays in Python (FastAPI). Rust was considered for speed and rejected for v1:
+
+- Run time is dominated by Gemini calls (seconds each) and by GnuCOBOL and generated-Python subprocesses. A Rust harness would only launch them.
+- The record-by-record diff over thousands of records takes milliseconds in Python.
+- `cobol_rt` is a Python library the generated code imports, so the pipeline is Python end to end.
+- Time to finals is short and the team's fastest path is Python.
+
+Revisit only if profiling shows a hot spot (most likely mutation runs with many mutants). Then replace that one function with a Rust extension (PyO3), not the whole backend.
+
+### 15.3 Brief compliance matrix
 
 
 | Brief requirement | Where satisfied |
 |---|---|
-| One working modernization workflow on a real legacy module | M1 and M2 through the full pipeline (sections 7, 12) |
+| One working modernization workflow on a real legacy module | M1 through the full pipeline; M2 (CardDemo) currently fails closed at the analyzer, see `eval/results/README.md` (sections 7, 12) |
 | Bottleneck substantiated | Section 2.3 citations plus measured B0 divergences |
 | Gemini inside the product | Section 10; models per feature in README |
 | Executable checks and source traceability | Differential run, coverage, mutation; line ranges on every function (6.3, 6.4, 6.5) |

@@ -1,3 +1,5 @@
+import os
+from unittest import mock
 import tempfile
 import unittest
 from pathlib import Path
@@ -58,3 +60,14 @@ class ApiTests(unittest.TestCase):
             "function_id": "main_para", "kind": "edited", "reviewer": "tester", "python": "not Python !"})
         self.assertEqual(response.status_code, 422)
         self.assertEqual(json.loads((folder / "state.json").read_text())["status"], "completed")
+
+    def test_review_token_gate(self):
+        body = {"function_id": "x", "kind": "rejected", "reviewer": "t"}
+        with mock.patch.dict(os.environ, {"TWINRUN_REVIEW_TOKEN": "s3cret"}):
+            run = "c" * 32
+            self.assertEqual(self.client.post(f"/api/runs/{run}/decisions", json=body).status_code, 401)
+            self.assertEqual(self.client.post(f"/api/runs/{run}/decisions", json=body,
+                                              headers={"X-Review-Token": "wrong"}).status_code, 401)
+            self.assertEqual(self.client.post(f"/api/runs/{run}/decisions", json=body,
+                                              headers={"X-Review-Token": "s3cret"}).status_code, 404)
+
