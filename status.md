@@ -208,6 +208,20 @@ Branch `audit-fixes` holds the audit fixes. Items below are what is left.
 5. Smoke test: Live tab with a key, run M1, open the step view; confirm the sandbox runs with no network.
 6. Re-run the evaluation live to refresh tokens and M2, then rebuild the demo data (`make dashboard-data`).
 
+### M2 CardDemo plan (not started in code; analysis done)
+
+Current `analyze()` rejections for `samples/m2_carddemo/program.cbl` (the file is an adapter and must not be edited to dodge them):
+
+1. `AUTHOR.` and other IDENTIFICATION paragraphs flagged as `DECLARATIVE SYNTAX` (line 26).
+2. Digit-leading paragraph names (`0000-`, `1000-`, `9000-`): `_NAME` and `_TOKEN` in `twinrun/analyze.py` need a letter first, so their bodies fold into `__MAIN__`. The Python name mapping (`engine.py:36`, prompts, validator, coverage, mutation, trust, review UI) needs a deterministic prefix such as `p_1000_...`.
+3. `READ file INTO identifier`.
+4. `IF ... OR ...` continued on the next line, and class condition `NOT NUMERIC`.
+5. Reference modification with literal offset and length (`IO-STATUS-04(1:1)`), bounds-checked at analyze time.
+6. `BINARY` / `COMP` / `COMP-4` value semantics. Probe GnuCOBOL truncation first. `COMP-1/2/3/5` stay rejected.
+7. Group `REDEFINES` of a `BINARY` item by `PIC X` children. Needs a byte codec in the runtime. Hardest; sits on the error-path status decoder.
+
+Rules: re-run `analyze()` after every fix (the list shifts); each accepted construct needs a GnuCOBOL-oracle conformance test under `TWINRUN_INTEGRATION=1`; add new runtime helpers to the translation prompt contract and validator allowlist; unreachable paragraphs may not be skipped. Prove with `--translation-file samples/m2_carddemo/reference.py`. A live LLM run on M2 still needs a provider key, and replay-cache prompts will miss once the analyzer output changes. If step 7 stalls, ship 1-6 and report M2 as rejected only for the BINARY/REDEFINES overlay. Do not overwrite `eval/results` M2 rows; add a "superseded" note.
+
 ### Hosting plan (Vercel)
 
 - Vercel can host only the Next.js app in `web/` (set the project root to `web`).
