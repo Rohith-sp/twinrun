@@ -100,3 +100,13 @@ class ByokTests(unittest.TestCase):
                 "name": "test.cbl", "source": SOURCE, "public_source": True,
                 "llm": {"provider": "openai-compatible", "model": "m", "api_key": "k", "base_url": "http://10.0.0.1/v1"}})
             self.assertEqual(response.status_code, 422)
+
+    def test_https_base_url_to_private_address_is_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            client = TestClient(create_app(Path(td)))
+            for host in ("127.0.0.1", "10.0.0.5", "169.254.169.254", "localhost"):
+                response = client.post("/api/runs", json={
+                    "name": "test.cbl", "source": SOURCE, "public_source": True,
+                    "llm": {"provider": "openai-compatible", "model": "m", "api_key": "k",
+                            "base_url": f"https://{host}/v1"}})
+                self.assertEqual(response.status_code, 422, host)

@@ -74,3 +74,25 @@ test("live: models are listed from the provider, and a submitted run opens in th
   // The key is never written to localStorage.
   expect(await page.evaluate(() => localStorage.getItem("twinrun.settings"))).not.toContain("sk-ant-test");
 });
+
+test("live: the user's own pasted COBOL is what gets submitted, with no sample inputs", async ({ page }) => {
+  const recorded = await (await page.request.get("/demo/runs/m1_interest.twinrun.0.json")).json();
+  let sent: Record<string, unknown> | null = null;
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/health") return route.fulfill({ json: { status: "ok", provider: "gemini", model_configured: true, credentials_configured: false } });
+    if (path === "/api/runs") { sent = route.request().postDataJSON(); return route.fulfill({ status: 202, json: { id: "own1", status: "queued" } }); }
+    if (path === "/api/runs/own1/bundle") return route.fulfill({ json: { ...recorded, id: "own1", label: {} } });
+    return route.fulfill({ status: 404, json: { detail: "not mocked" } });
+  });
+  await page.goto("/dashboard#view=live");
+  await page.getByRole("button", { name: "Run with your key" }).first().click();
+  await expect(page.getByText("connected")).toBeVisible();
+  const mine = "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. MINE.\n       PROCEDURE DIVISION.\n       MAIN.\n           STOP RUN.\n";
+  await page.getByRole("textbox", { name: "COBOL source" }).fill(mine);
+  await page.getByLabel("API key").fill("k");
+  await page.getByLabel("Model").fill("some-model");
+  await page.getByRole("button", { name: "Submit job" }).click();
+  await expect(page.getByRole("button", { name: /STEP050 EXECUTE RC 0000/ })).toBeVisible();
+  expect(sent).toMatchObject({ source: mine, copybooks: {}, inputs: {}, public_source: true });
+});

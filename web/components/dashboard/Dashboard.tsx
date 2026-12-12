@@ -241,7 +241,7 @@ function Guide({ bundle, step }: { bundle: Bundle; step: StepId }) {
       if (firstDiff?.fields?.[0]) lines.push(`First difference: record ${firstDiff.record}, field ${firstDiff.fields[0].field}: COBOL wrote ${firstDiff.fields[0].expected}, Python wrote ${firstDiff.fields[0].actual}. Click a row to see the whole record split by its layout.`);
       break;
     case "holdout":
-      lines.push(hold ? `${hold.matched}/${hold.total} held-out records match. These never reached a repair prompt, so a pass here is a fix that generalises.` : "No held-out split in this run.");
+      lines.push(hold ? `${hold.matched}/${hold.total} held-out records match. These never reached a repair prompt, so matching them is stronger evidence than the training records, but still parity on tested inputs.` : "No held-out split in this run.");
       break;
     case "repair":
       lines.push(bundle.ledger.some((r) => r.stage === "repair") ? "On a B1 run, the diff shows exactly what the repair loop changed relative to the one-shot translation from the same model sample." : "Repair did not run for this job. Compare a B0 and a B1 run of the same sample to see it.");

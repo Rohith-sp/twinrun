@@ -5,7 +5,9 @@ import io
 import json
 import os
 import hmac
+import ipaddress
 import re
+import socket
 import threading
 import uuid
 import zipfile
@@ -20,6 +22,27 @@ from twinrun.analyze import analyze
 from twinrun.engine import Pipeline, ROOT, write_json
 from twinrun.evidence import append_decision, generate_report
 from twinrun.pipeline import safe_name, load_corpus
+
+
+def check_llm_url(url):
+    """Refuse LLM base URLs that would make the backend call into its own network."""
+    from urllib.parse import urlsplit
+    if not url:
+        return
+    parts = urlsplit(url)
+    if parts.scheme != "https" and os.getenv("TWINRUN_ALLOW_HTTP_LLM") != "1":
+        raise ValueError("LLM base URL must use https (set TWINRUN_ALLOW_HTTP_LLM=1 for a local proxy)")
+    if os.getenv("TWINRUN_ALLOW_HTTP_LLM") == "1":
+        return
+    host = parts.hostname
+    if not host:
+        raise ValueError("LLM base URL has no host")
+    try:
+        addresses = {info[4][0] for info in socket.getaddrinfo(host, parts.port or 443, proto=socket.IPPROTO_TCP)}
+    except OSError:
+        raise ValueError("LLM base URL host does not resolve") from None
+    if any(not ipaddress.ip_address(a.split("%")[0]).is_global for a in addresses):
+        raise ValueError("LLM base URL must point to a public host")
 
 
 class LLMSettings(BaseModel):
@@ -124,10 +147,8 @@ def create_app(output_root=None):
     def start_run(request: Submission, background: BackgroundTasks):
         try:
             validate_submission(request)
-            if request.llm and request.llm.base_url and not request.llm.base_url.startswith("https://") \
-                    and os.getenv("TWINRUN_ALLOW_HTTP_LLM") != "1":
-                # A plain-http URL would let a caller point the backend at its own network.
-                raise ValueError("LLM base URL must use https (set TWINRUN_ALLOW_HTTP_LLM=1 for a local proxy)")
+            if request.llm:
+                check_llm_url(request.llm.base_url)
         except (ValueError, UnicodeError) as exc:
             raise HTTPException(422, str(exc)) from None
         if not slots.acquire(blocking=False):

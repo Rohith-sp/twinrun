@@ -6,6 +6,7 @@ import type { Bundle, DemoIndex } from "./types";
 import { PRESETS, preset } from "./providers";
 import { fetchModels, health, liveBundle, loadRecorded, saveSettings, startRun, type Health, type ModelInfo, type Settings } from "./data";
 import { Panel, RCBadge } from "./ui";
+import { readFiles as readUploads } from "@/lib/api";
 import { jobRC, steps } from "./steps";
 
 type Props = { index: DemoIndex; settings: Settings; setSettings: (s: Settings) => void; onBundle: (b: Bundle, done: boolean) => void };
@@ -16,7 +17,10 @@ export function Live({ index, settings, setSettings, onBundle }: Props) {
   const [modelError, setModelError] = useState("");
   const [loadingModels, setLoadingModels] = useState(false);
   const [job, setJob] = useState<{ module: string; repair: boolean; mutation: boolean; generate: boolean }>({ module: Object.keys(index.modules)[0] ?? "", repair: true, mutation: true, generate: true });
-  const [upload, setUpload] = useState<{ name: string; source: string; copybooks: Record<string, string>; inputs: Record<string, string> } | null>(null);
+  const [upload, setUpload] = useState<{ name: string; copybooks: Record<string, string>; inputs: Record<string, string> } | null>(null);
+  // The source the run will translate. Starts as the chosen sample; the user can edit it, paste their own, or upload a file.
+  const [editor, setEditor] = useState("");
+  const [editorNote, setEditorNote] = useState("");
   const [running, setRunning] = useState<{ id: string; bundle: Bundle | null } | null>(null);
   const [error, setError] = useState("");
   const p = preset(settings.preset);
@@ -47,33 +51,48 @@ export function Live({ index, settings, setSettings, onBundle }: Props) {
     } finally { setLoadingModels(false); }
   };
 
+  const loadSample = (key: string) => {
+    const m = index.modules[key];
+    if (!m) return;
+    setEditorNote("Loading sample…");
+    loadRecorded(m.reference)
+      .then((ref) => { setEditor(ref.source ?? ""); setEditorNote(ref.source ? "" : "The recorded module has no source."); })
+      .catch((e) => setEditorNote(e instanceof Error ? e.message : String(e)));
+  };
+  const firstModule = useRef(job.module);
+  useEffect(() => { loadSample(firstModule.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const poll = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (poll.current) clearTimeout(poll.current); }, []);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; if (poll.current) clearTimeout(poll.current); }; }, []);
 
   const submit = async () => {
     setError("");
     if (!settings.model.trim()) return setError("Choose or type a model name.");
     if (!settings.apiKey.trim() && !p.keyOptional) return setError(`Enter your ${p.label} API key. It is sent with this run only and never stored on the server.`);
-    let sub = upload;
-    if (!sub) {
-      const m = index.modules[job.module];
-      const ref = await loadRecorded(m.reference);
-      if (!ref.source) return setError("The recorded module has no source to submit.");
-      sub = { name: "program.cbl", source: ref.source, copybooks: m.copybooks, inputs: m.seed_inputs };
-    }
+    if (!editor.trim()) return setError("Paste or write some COBOL source first.");
+    if (editor.length > 1_000_000) return setError("The source is over 1,000,000 characters.");
+    const m = index.modules[job.module];
+    const sub = { name: upload?.name || (m ? "program.cbl" : "program.cbl"), source: editor,
+                  copybooks: upload?.copybooks ?? m?.copybooks ?? {}, inputs: upload?.inputs ?? m?.seed_inputs ?? {} };
     try {
       const id = await startRun(settings, { ...sub, repair: job.repair, mutation: job.mutation, generate_inputs: job.generate });
       setRunning({ id, bundle: null });
+      let failures = 0;
       const tick = async () => {
+        if (!alive.current) return;
         try {
           const b = await liveBundle(settings, id);
+          if (!alive.current) return;
+          failures = 0;
           const done = b.status === "completed" || b.status === "failed";
           setRunning({ id, bundle: b });
           onBundle(b, done);
           if (!done) poll.current = setTimeout(tick, 1500);
         } catch (e) {
+          if (!alive.current) return;
           setError(e instanceof Error ? e.message : String(e));
-          poll.current = setTimeout(tick, 4000);
+          if (++failures < 5) poll.current = setTimeout(tick, 4000);
         }
       };
       tick();
@@ -84,12 +103,19 @@ export function Live({ index, settings, setSettings, onBundle }: Props) {
 
   const readFiles = async (files: FileList | null, kind: "source" | "copybooks" | "inputs") => {
     if (!files?.length) return;
-    const entries = await Promise.all([...files].map(async (f) => [f.name, new TextDecoder("latin1").decode(await f.arrayBuffer())] as [string, string]));
-    setUpload((u) => {
-      const base = u ?? { name: "", source: "", copybooks: {}, inputs: {} };
-      if (kind === "source") return { ...base, name: entries[0][0], source: entries[0][1] };
-      return { ...base, [kind]: { ...base[kind], ...Object.fromEntries(entries) } };
-    });
+    try {
+      const entries = await readUploads([...files], kind === "source" ? "text" : "bytes");
+      const [[name, text]] = kind === "source" ? Object.entries(entries).slice(0, 1) : [["", ""]];
+      if (kind === "source") setEditor(text);
+      setUpload((u) => {
+        const base = u ?? { name: "", copybooks: {}, inputs: {} };
+        if (kind === "source") return { ...base, name };
+        return { ...base, [kind]: { ...base[kind], ...entries } };
+      });
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   };
 
   const connected = conn && conn !== "checking";
@@ -136,12 +162,21 @@ export function Live({ index, settings, setSettings, onBundle }: Props) {
         </div>
       </Panel>
 
-      <Panel title="3 · Job">
+      <Panel title="3 · COBOL source">
+        <label className={s.field}><span>Edit, paste your own program, or upload a file</span>
+          <textarea className={s.textarea} rows={16} spellCheck={false} wrap="off" aria-label="COBOL source" value={editor}
+            placeholder="       IDENTIFICATION DIVISION.&#10;       PROGRAM-ID. MYPROG.&#10;       ..."
+            onChange={(e) => { setEditor(e.target.value); setUpload((u) => u ?? { name: "program.cbl", copybooks: {}, inputs: {} }); }} />
+          <small>{editorNote || `${editor.split("\n").length} lines · ${editor.length.toLocaleString()} characters. Fixed-format COBOL (code in columns 8–72). Editing here means your own copybooks and inputs are used, not the sample's; with none, boundary records are generated. Only public, self-written or synthetic source.`}</small>
+        </label>
+      </Panel>
+
+      <Panel title="4 · Job">
         <div className={s.formGrid}>
           <label className={s.field}><span>Module</span>
-            <select className={s.select} value={upload ? "upload" : job.module} onChange={(e) => { if (e.target.value !== "upload") { setUpload(null); setJob({ ...job, module: e.target.value }); } }}>
+            <select className={s.select} value={upload ? "upload" : job.module} onChange={(e) => { if (e.target.value !== "upload") { setUpload(null); setJob({ ...job, module: e.target.value }); loadSample(e.target.value); } }}>
               {Object.entries(index.modules).map(([k, m]) => <option key={k} value={k}>{m.title}</option>)}
-              {upload && <option value="upload">Uploaded: {upload.name || "files"}</option>}
+              {upload && <option value="upload">Your files: {upload.name || "files"}</option>}
             </select>
           </label>
           <div className={s.field}><span>Or upload your own</span>
@@ -150,7 +185,7 @@ export function Live({ index, settings, setSettings, onBundle }: Props) {
               <label className={s.btn}>Copybooks<input type="file" multiple hidden onChange={(e) => readFiles(e.target.files, "copybooks")} /></label>
               <label className={s.btn}>Seed inputs<input type="file" multiple hidden onChange={(e) => readFiles(e.target.files, "inputs")} /></label>
             </div>
-            {upload && <small>{upload.name || "no source yet"} · {Object.keys(upload.copybooks).length} copybooks · {Object.keys(upload.inputs).length} input files. Only upload public, self-written or synthetic source.</small>}
+            {upload && <small>{upload.name || "typed source"} · {Object.keys(upload.copybooks).length} copybooks · {Object.keys(upload.inputs).length} input files. Only upload public, self-written or synthetic source.</small>}
           </div>
           <label className={s.check}><input type="checkbox" checked={job.generate} onChange={(e) => setJob({ ...job, generate: e.target.checked })} />Generate boundary records and hold a quarter out</label>
           <label className={s.check}><input type="checkbox" checked={job.repair} onChange={(e) => setJob({ ...job, repair: e.target.checked })} />Repair loop</label>
@@ -171,6 +206,10 @@ export function Live({ index, settings, setSettings, onBundle }: Props) {
             ))}</tbody></table>
           ) : <p className={s.muted}>Waiting for the backend…</p>}
           {running.bundle?.status === "running" || running.bundle?.status === "queued" ? <p className={s.note}>Now at {running.bundle.stage}. The job opens in the step view as it runs.</p> : null}
+          <div className={s.formGrid} style={{ gridTemplateColumns: "1fr 1fr", marginTop: 12 }}>
+            <div className={s.field}><span>COBOL</span><pre className={s.code} style={{ maxHeight: 360, overflow: "auto", margin: 0 }}>{running.bundle?.source ?? editor}</pre></div>
+            <div className={s.field}><span>Python{running.bundle?.translation?.program ? "" : " (appears when translation finishes)"}</span><pre className={s.code} style={{ maxHeight: 360, overflow: "auto", margin: 0 }}>{running.bundle?.translation?.program ?? ""}</pre></div>
+          </div>
         </Panel>
       )}
     </div>
