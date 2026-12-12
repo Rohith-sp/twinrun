@@ -1,0 +1,19 @@
+{
+  "name": "m2_carddemo",
+  "source": "program.cbl",
+  "copybooks": {
+    "CVCUS01Y.cpy": "944fd9a8eb10a683d0db97b9a87f2151982f649970287eb74358826056af25f8"
+  },
+  "inputs": "inputs",
+  "license": "Apache-2.0",
+  "source_url": "https://github.com/aws-samples/aws-mainframe-modernization-carddemo/blob/59cc6c2fd7ebd7ef7925cad552a01a4b8b6e4d5e/app/cbl/CBCUS01C.cbl",
+  "commit": "59cc6c2fd7ebd7ef7925cad552a01a4b8b6e4d5e",
+  "public_source": true,
+  "module": "program.cbl",
+  "source_sha256": "2924b89b50c5125aa1d0f1e631874531eeba59f9fcf15514e1ba6cc162f2481e",
+  "corpus_sha256": "4deab71c9232b6f581715ecd360dcdc613be178d0b956c2b048a6504c07f9954",
+  "model_id": "gemini-3.5-flash",
+  "translation_origin": "not_generated",
+  "replayed": false,
+  "claim": "Parity on tested inputs only; not equivalence or production certification."
+}

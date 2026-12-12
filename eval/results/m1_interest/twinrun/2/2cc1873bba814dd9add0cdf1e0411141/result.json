@@ -1,0 +1,255 @@
+{
+  "parity": true,
+  "outputs": {
+    "stdout": {
+      "matched": 0,
+      "total": 0,
+      "differences": []
+    },
+    "output.dat": {
+      "matched": 8,
+      "total": 8,
+      "differences": []
+    }
+  },
+  "matched": 8,
+  "total": 8,
+  "oracle_status": "ok",
+  "python_status": "ok",
+  "functions": [
+    {
+      "id": "main_para",
+      "name": "MAIN",
+      "source_lines": [
+        42,
+        51
+      ],
+      "cobol": "       MAIN.\n           PERFORM OPEN-FILES\n           PERFORM READ-ACCOUNT\n           PERFORM UNTIL EOF-FLAG = \"Y\"\n               PERFORM CALCULATE-STATEMENT\n               PERFORM WRITE-STATEMENT\n               PERFORM READ-ACCOUNT\n           END-PERFORM\n           CLOSE ACCOUNTS STATEMENTS\n           STOP RUN.",
+      "python": "def main_para(state):\n    open_files(state)\n    if state.get('_stop'):\n        return\n    read_account(state)\n    if state.get('_stop'):\n        return\n    while state.get('EOF-FLAG') != 'Y':\n        calculate_statement(state)\n        if state.get('_stop'):\n            return\n        write_statement(state)\n        if state.get('_stop'):\n            return\n        read_account(state)\n        if state.get('_stop'):\n            return\n    state['ACCOUNTS'].close()\n    state['STATEMENTS'].close()\n    state['_stop'] = True\n    return",
+      "trust": "PARTIAL",
+      "sensitive": true,
+      "branch_coverage": 0.5833333333333334,
+      "parity": true,
+      "reached": true,
+      "survivors": 0,
+      "unsupported": false,
+      "records": {
+        "total": 8,
+        "matched": 8,
+        "mismatched": 0
+      },
+      "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+      "mutants": {
+        "killed": 1,
+        "total": 1,
+        "survivors": []
+      },
+      "diffs": [],
+      "assumptions": [
+        "OPEN-FILES, READ-ACCOUNT, CALCULATE-STATEMENT, and WRITE-STATEMENT functions exist and accept state.",
+        "File handles ACCOUNTS and STATEMENTS are stored in state as SequentialFile objects and support close()."
+      ],
+      "explanation": "Translated from COBOL lines 42\u201351; inspect assumptions and execution evidence.",
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": "09a03ffaa4babdc7240f34f81e4ebf987a2452f8fce163ba74f174c6e95baf4c"
+    },
+    {
+      "id": "open_files",
+      "name": "OPEN-FILES",
+      "source_lines": [
+        52,
+        62
+      ],
+      "cobol": "       OPEN-FILES.\n           OPEN INPUT ACCOUNTS\n           IF INPUT-STATUS NOT = \"00\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF\n           OPEN OUTPUT STATEMENTS\n           IF OUTPUT-STATUS NOT = \"00\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.",
+      "python": "def open_files(state):\n    accounts = cobol_rt.SequentialFile('input.dat', 39, mode='INPUT', line_sequential=True)\n    accounts.open()\n    state['ACCOUNTS'] = accounts\n    state['INPUT-STATUS'] = accounts.status\n    if state['INPUT-STATUS'] != '00':\n        state['RETURN-CODE'] = Decimal('12')\n        state['_stop'] = True\n        return\n    statements = cobol_rt.SequentialFile('output.dat', 44, mode='OUTPUT', line_sequential=True)\n    statements.open()\n    state['STATEMENTS'] = statements\n    state['OUTPUT-STATUS'] = statements.status\n    if state['OUTPUT-STATUS'] != '00':\n        state['RETURN-CODE'] = Decimal('12')\n        state['_stop'] = True\n        return",
+      "trust": "PARTIAL",
+      "sensitive": true,
+      "branch_coverage": 0.5,
+      "parity": true,
+      "reached": true,
+      "survivors": 0,
+      "unsupported": false,
+      "records": {
+        "total": 8,
+        "matched": 8,
+        "mismatched": 0
+      },
+      "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+      "mutants": {
+        "killed": 1,
+        "total": 1,
+        "survivors": []
+      },
+      "diffs": [],
+      "assumptions": [
+        "ACCOUNTS is opened as LINE SEQUENTIAL INPUT with record length 39",
+        "STATEMENTS is opened as LINE SEQUENTIAL OUTPUT with record length 44",
+        "File handles are stored in state under file names ACCOUNTS and STATEMENTS",
+        "INPUT-STATUS and OUTPUT-STATUS are updated from SequentialFile.status after opening"
+      ],
+      "explanation": "Translated from COBOL lines 52\u201362; inspect assumptions and execution evidence.",
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": "28791b91c8cb8f7284d9739843f24d9c6d7e85b243f210efac1378986e7559cf"
+    },
+    {
+      "id": "read_account",
+      "name": "READ-ACCOUNT",
+      "source_lines": [
+        63,
+        70
+      ],
+      "cobol": "       READ-ACCOUNT.\n           READ ACCOUNTS\n               AT END MOVE \"Y\" TO EOF-FLAG\n           END-READ\n           IF INPUT-STATUS NOT = \"00\" AND NOT = \"10\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.",
+      "python": "def read_account(state):\n    accounts = state['ACCOUNTS']\n    rec_bytes = accounts.read()\n    state['INPUT-STATUS'] = accounts.status\n    if state['INPUT-STATUS'] == '10' or rec_bytes is None:\n        state['EOF-FLAG'] = 'Y'\n    else:\n        account_codec = cobol_rt.RecordCodec([{'name': 'IN-ID', 'pic': '9(6)', 'usage': 'DISPLAY', 'offset': 0, 'length': 6}, {'name': 'IN-SIGN', 'pic': 'X', 'usage': 'DISPLAY', 'offset': 6, 'length': 1}, {'name': 'IN-BALANCE', 'pic': '9(5)V99', 'usage': 'DISPLAY', 'offset': 7, 'length': 7}, {'name': 'IN-RATE', 'pic': '9V9(4)', 'usage': 'DISPLAY', 'offset': 14, 'length': 5}, {'name': 'IN-DATE', 'pic': '9(8)', 'usage': 'DISPLAY', 'offset': 19, 'length': 8}, {'name': 'IN-NAME', 'pic': 'X(12)', 'usage': 'DISPLAY', 'offset': 27, 'length': 12}])\n        decoded = account_codec.decode(rec_bytes)\n        for key, val in decoded.items():\n            state[key] = val\n    if state['INPUT-STATUS'] != '00' and state['INPUT-STATUS'] != '10':\n        state['RETURN-CODE'] = Decimal('12')\n        state['_stop'] = True\n        return",
+      "trust": "PARTIAL",
+      "sensitive": true,
+      "branch_coverage": 0.8333333333333334,
+      "parity": true,
+      "reached": true,
+      "survivors": 0,
+      "unsupported": false,
+      "records": {
+        "total": 8,
+        "matched": 8,
+        "mismatched": 0
+      },
+      "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+      "mutants": {
+        "killed": 6,
+        "total": 6,
+        "survivors": []
+      },
+      "diffs": [],
+      "assumptions": [
+        "ACCOUNTS file object stored in state['ACCOUNTS'] is a SequentialFile instance.",
+        "RecordCodec is used to decode raw bytes read from line sequential input into record fields.",
+        "EOF-FLAG is updated to 'Y' when AT END condition occurs (file status '10' or read returned None)."
+      ],
+      "explanation": "Translated from COBOL lines 63\u201370; inspect assumptions and execution evidence.",
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": "7d3a3f35f76d3457212a3ff4ebf294d1600700eb104e0ba09a656c49780d6769"
+    },
+    {
+      "id": "calculate_statement",
+      "name": "CALCULATE-STATEMENT",
+      "source_lines": [
+        71,
+        93
+      ],
+      "cobol": "       CALCULATE-STATEMENT.\n           INITIALIZE STATEMENT-RECORD\n           MOVE IN-ID TO OUT-ID\n           MOVE IN-NAME TO OUT-NAME\n           MOVE \"A\" TO OUT-STATUS\n           MOVE IN-BALANCE TO BALANCE-AMOUNT\n           IF IN-SIGN = \"-\"\n               COMPUTE BALANCE-AMOUNT = 0 - BALANCE-AMOUNT\n           END-IF\n           MOVE ZERO TO INTEREST-AMOUNT\n           COMPUTE INTEREST-AMOUNT ROUNDED =\n               BALANCE-AMOUNT * IN-RATE\n               ON SIZE ERROR MOVE \"O\" TO OUT-STATUS\n           END-COMPUTE\n           MOVE BALANCE-AMOUNT TO NEW-BALANCE\n           COMPUTE NEW-BALANCE = BALANCE-AMOUNT + INTEREST-AMOUNT\n               ON SIZE ERROR MOVE \"B\" TO OUT-STATUS\n           END-COMPUTE\n           MOVE INTEREST-AMOUNT TO UNSIGNED-INTEREST\n           MOVE INTEREST-AMOUNT TO OUT-INTEREST\n           MOVE NEW-BALANCE TO OUT-BALANCE\n           MOVE UNSIGNED-INTEREST TO OUT-UNSIGNED\n           PERFORM ADVANCE-LEGACY-DATE.",
+      "python": "def calculate_statement(state):\n    state['OUT-ID'] = cobol_rt.move(Decimal('0'), '9(6)')\n    state['OUT-NAME'] = cobol_rt.move('', 'X(8)')\n    state['OUT-STATUS'] = cobol_rt.move('', 'X')\n    state['OUT-INTEREST'] = cobol_rt.move(Decimal('0'), '+999.99')\n    state['OUT-BALANCE'] = cobol_rt.move(Decimal('0'), '+99999.99')\n    state['OUT-UNSIGNED'] = cobol_rt.move(Decimal('0'), '9(3)V99')\n    state['OUT-NEXT-DATE'] = cobol_rt.move(Decimal('0'), '9(8)')\n    state['OUT-ID'] = cobol_rt.move(state['IN-ID'], '9(6)')\n    state['OUT-NAME'] = cobol_rt.move(state['IN-NAME'], 'X(8)')\n    state['OUT-STATUS'] = cobol_rt.move('A', 'X')\n    state['BALANCE-AMOUNT'] = cobol_rt.move(state['IN-BALANCE'], 'S9(5)V99')\n    if state['IN-SIGN'] == '-':\n        state['BALANCE-AMOUNT'] = cobol_rt.compute(cobol_rt.subtract(Decimal('0'), state['BALANCE-AMOUNT']), 'S9(5)V99')\n    state['INTEREST-AMOUNT'] = cobol_rt.move(Decimal('0'), 'S9(3)V99')\n\n    def on_size_error_interest():\n        state['OUT-STATUS'] = cobol_rt.move('O', 'X')\n    state['INTEREST-AMOUNT'] = cobol_rt.compute(cobol_rt.multiply(state['BALANCE-AMOUNT'], state['IN-RATE']), 'S9(3)V99', rounded=True, current=state['INTEREST-AMOUNT'], on_size_error=on_size_error_interest)\n    state['NEW-BALANCE'] = cobol_rt.move(state['BALANCE-AMOUNT'], 'S9(5)V99')\n\n    def on_size_error_balance():\n        state['OUT-STATUS'] = cobol_rt.move('B', 'X')\n    state['NEW-BALANCE'] = cobol_rt.compute(cobol_rt.add(state['BALANCE-AMOUNT'], state['INTEREST-AMOUNT']), 'S9(5)V99', current=state['NEW-BALANCE'], on_size_error=on_size_error_balance)\n    state['UNSIGNED-INTEREST'] = cobol_rt.move(state['INTEREST-AMOUNT'], '9(3)V99')\n    state['OUT-INTEREST'] = cobol_rt.move(state['INTEREST-AMOUNT'], '+999.99')\n    state['OUT-BALANCE'] = cobol_rt.move(state['NEW-BALANCE'], '+99999.99')\n    state['OUT-UNSIGNED'] = cobol_rt.move(state['UNSIGNED-INTEREST'], '9(3)V99')\n    advance_legacy_date(state)",
+      "trust": "TESTED",
+      "sensitive": true,
+      "branch_coverage": 1.0,
+      "parity": true,
+      "reached": true,
+      "survivors": 0,
+      "unsupported": false,
+      "records": {
+        "total": 8,
+        "matched": 8,
+        "mismatched": 0
+      },
+      "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+      "mutants": {
+        "killed": 1,
+        "total": 1,
+        "survivors": []
+      },
+      "diffs": [],
+      "assumptions": [
+        "INITIALIZE STATEMENT-RECORD initializes numeric and edited numeric fields to 0 (Decimal('0')) and text fields to spaces using cobol_rt.move.",
+        "ON SIZE ERROR clauses are handled via inline callbacks passed to cobol_rt.compute.",
+        "Numeric arithmetic operations are translated strictly using cobol_rt routines without Python arithmetic operators."
+      ],
+      "explanation": "Translated from COBOL lines 71\u201393; inspect assumptions and execution evidence.",
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": "8337745c577e77a1966a80452469b1aea14fec92c75263046cd35c5ee38032a0"
+    },
+    {
+      "id": "advance_legacy_date",
+      "name": "ADVANCE-LEGACY-DATE",
+      "source_lines": [
+        94,
+        100
+      ],
+      "cobol": "       ADVANCE-LEGACY-DATE.\n      * This legacy rule increments a number, NOT a calendar date.\n      * Preserve its December 32 / February 30 behavior in translation.\n           COMPUTE OUT-NEXT-DATE = IN-DATE + 1\n           IF IN-DATE < 19000101 OR IN-DATE > 20991231\n               MOVE \"D\" TO OUT-STATUS\n           END-IF.",
+      "python": "def advance_legacy_date(state):\n    state['OUT-NEXT-DATE'] = cobol_rt.compute(cobol_rt.add(state['IN-DATE'], Decimal('1')), '9(8)')\n    if state['IN-DATE'] < Decimal('19000101') or state['IN-DATE'] > Decimal('20991231'):\n        state['OUT-STATUS'] = cobol_rt.move('D', 'X')",
+      "trust": "PARTIAL",
+      "sensitive": true,
+      "branch_coverage": 1.0,
+      "parity": true,
+      "reached": true,
+      "survivors": 1,
+      "unsupported": false,
+      "records": {
+        "total": 8,
+        "matched": 8,
+        "mismatched": 0
+      },
+      "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+      "mutants": {
+        "killed": 1,
+        "total": 2,
+        "survivors": [
+          {
+            "id": "m8",
+            "operator": "off_by_one",
+            "line": 43,
+            "function": "advance_legacy_date",
+            "python": "from decimal import Decimal\nimport cobol_rt\nfrom decimal import Decimal\n\ndef open_files(state):\n    accounts = cobol_rt.SequentialFile('input.dat', 39, mode='INPUT', line_sequential=True)\n    accounts.open()\n    state['ACCOUNTS'] = accounts\n    state['INPUT-STATUS'] = accounts.status\n    if state['INPUT-STATUS'] != '00':\n        state['RETURN-CODE'] = Decimal('12')\n        state['_stop'] = True\n        return\n    statements = cobol_rt.SequentialFile('output.dat', 44, mode='OUTPUT', line_sequential=True)\n    statements.open()\n    state['STATEMENTS'] = statements\n    state['OUTPUT-STATUS'] = statements.status\n    if state['OUTPUT-STATUS'] != '00':\n        state['RETURN-CODE'] = Decimal('12')\n        state['_stop'] = True\n        return\nfrom decimal import Decimal\n\ndef read_account(state):\n    accounts = state['ACCOUNTS']\n    rec_bytes = accounts.read()\n    state['INPUT-STATUS'] = accounts.status\n    if state['INPUT-STATUS'] == '10' or rec_bytes is None:\n        state['EOF-FLAG'] = 'Y'\n    else:\n        account_codec = cobol_rt.RecordCodec([{'name': 'IN-ID', 'pic': '9(6)', 'usage': 'DISPLAY', 'offset': 0, 'length': 6}, {'name': 'IN-SIGN', 'pic': 'X', 'usage': 'DISPLAY', 'offset': 6, 'length': 1}, {'name': 'IN-BALANCE', 'pic': '9(5)V99', 'usage': 'DISPLAY', 'offset': 7, 'length': 7}, {'name': 'IN-RATE', 'pic': '9V9(4)', 'usage': 'DISPLAY', 'offset': 14, 'length': 5}, {'name': 'IN-DATE', 'pic': '9(8)', 'usage': 'DISPLAY', 'offset': 19, 'length': 8}, {'name': 'IN-NAME', 'pic': 'X(12)', 'usage': 'DISPLAY', 'offset': 27, 'length': 12}])\n        decoded = account_codec.decode(rec_bytes)\n        for key, val in decoded.items():\n            state[key] = val\n    if state['INPUT-STATUS'] != '00' and state['INPUT-STATUS'] != '10':\n        state['RETURN-CODE'] = Decimal('12')\n        state['_stop'] = True\n        return\nfrom decimal import Decimal\n\ndef advance_legacy_date(state):\n    state['OUT-NEXT-DATE'] = cobol_rt.compute(cobol_rt.add(state['IN-DATE'], Decimal('1')), '9(8)')\n    if state['IN-DATE'] < Decimal('19000101') or state['IN-DATE'] >= Decimal('20991231'):\n        state['OUT-STATUS'] = cobol_rt.move('D', 'X')\nfrom decimal import Decimal\n\ndef calculate_statement(state):\n    state['OUT-ID'] = cobol_rt.move(Decimal('0'), '9(6)')\n    state['OUT-NAME'] = cobol_rt.move('', 'X(8)')\n    state['OUT-STATUS'] = cobol_rt.move('', 'X')\n    state['OUT-INTEREST'] = cobol_rt.move(Decimal('0'), '+999.99')\n    state['OUT-BALANCE'] = cobol_rt.move(Decimal('0'), '+99999.99')\n    state['OUT-UNSIGNED'] = cobol_rt.move(Decimal('0'), '9(3)V99')\n    state['OUT-NEXT-DATE'] = cobol_rt.move(Decimal('0'), '9(8)')\n    state['OUT-ID'] = cobol_rt.move(state['IN-ID'], '9(6)')\n    state['OUT-NAME'] = cobol_rt.move(state['IN-NAME'], 'X(8)')\n    state['OUT-STATUS'] = cobol_rt.move('A', 'X')\n    state['BALANCE-AMOUNT'] = cobol_rt.move(state['IN-BALANCE'], 'S9(5)V99')\n    if state['IN-SIGN'] == '-':\n        state['BALANCE-AMOUNT'] = cobol_rt.compute(cobol_rt.subtract(Decimal('0'), state['BALANCE-AMOUNT']), 'S9(5)V99')\n    state['INTEREST-AMOUNT'] = cobol_rt.move(Decimal('0'), 'S9(3)V99')\n\n    def on_size_error_interest():\n        state['OUT-STATUS'] = cobol_rt.move('O', 'X')\n    state['INTEREST-AMOUNT'] = cobol_rt.compute(cobol_rt.multiply(state['BALANCE-AMOUNT'], state['IN-RATE']), 'S9(3)V99', rounded=True, current=state['INTEREST-AMOUNT'], on_size_error=on_size_error_interest)\n    state['NEW-BALANCE'] = cobol_rt.move(state['BALANCE-AMOUNT'], 'S9(5)V99')\n\n    def on_size_error_balance():\n        state['OUT-STATUS'] = cobol_rt.move('B', 'X')\n    state['NEW-BALANCE'] = cobol_rt.compute(cobol_rt.add(state['BALANCE-AMOUNT'], state['INTEREST-AMOUNT']), 'S9(5)V99', current=state['NEW-BALANCE'], on_size_error=on_size_error_balance)\n    state['UNSIGNED-INTEREST'] = cobol_rt.move(state['INTEREST-AMOUNT'], '9(3)V99')\n    state['OUT-INTEREST'] = cobol_rt.move(state['INTEREST-AMOUNT'], '+999.99')\n    state['OUT-BALANCE'] = cobol_rt.move(state['NEW-BALANCE'], '+99999.99')\n    state['OUT-UNSIGNED'] = cobol_rt.move(state['UNSIGNED-INTEREST'], '9(3)V99')\n    advance_legacy_date(state)\nfrom decimal import Decimal\n\ndef write_statement(state):\n    statement_codec = cobol_rt.RecordCodec([{'name': 'OUT-ID', 'pic': '9(6)', 'usage': 'DISPLAY', 'offset': 0, 'length': 6}, {'name': 'OUT-NAME', 'pic': 'X(8)', 'usage': 'DISPLAY', 'offset': 6, 'length': 8}, {'name': 'OUT-STATUS', 'pic': 'X', 'usage': 'DISPLAY', 'offset': 14, 'length': 1}, {'name': 'OUT-INTEREST', 'pic': '+999.99', 'usage': 'DISPLAY', 'offset': 15, 'length': 7}, {'name': 'OUT-BALANCE', 'pic': '+99999.99', 'usage': 'DISPLAY', 'offset': 22, 'length': 9}, {'name': 'OUT-UNSIGNED', 'pic': '9(3)V99', 'usage': 'DISPLAY', 'offset': 31, 'length': 5}, {'name': 'OUT-NEXT-DATE', 'pic': '9(8)', 'usage': 'DISPLAY', 'offset': 36, 'length': 8}])\n    statements = state['STATEMENTS']\n    rec_bytes = statement_codec.encode(state)\n    statements.write(rec_bytes)\n    state['OUTPUT-STATUS'] = statements.status\n    if state['OUTPUT-STATUS'] != '00':\n        state['RETURN-CODE'] = Decimal('12')\n        state['_stop'] = True\n        return\n\ndef main_para(state):\n    open_files(state)\n    if state.get('_stop'):\n        return\n    read_account(state)\n    if state.get('_stop'):\n        return\n    while state.get('EOF-FLAG') != 'Y':\n        calculate_statement(state)\n        if state.get('_stop'):\n            return\n        write_statement(state)\n        if state.get('_stop'):\n            return\n        read_account(state)\n        if state.get('_stop'):\n            return\n    state['ACCOUNTS'].close()\n    state['STATEMENTS'].close()\n    state['_stop'] = True\n    return\nfrom decimal import Decimal\nimport cobol_rt\n\ndef initial_state():\n    return {'INPUT-STATUS': '  ', 'OUTPUT-STATUS': '  ', 'EOF-FLAG': 'N', 'BALANCE-AMOUNT': Decimal('0'), 'INTEREST-AMOUNT': Decimal('0'), 'NEW-BALANCE': Decimal('0'), 'UNSIGNED-INTEREST': Decimal('0'), 'IN-ID': Decimal('0'), 'IN-SIGN': ' ', 'IN-BALANCE': Decimal('0'), 'IN-RATE': Decimal('0'), 'IN-DATE': Decimal('0'), 'IN-NAME': '            ', 'OUT-ID': Decimal('0'), 'OUT-NAME': '        ', 'OUT-STATUS': ' ', 'OUT-INTEREST': Decimal('0'), 'OUT-BALANCE': Decimal('0'), 'OUT-UNSIGNED': Decimal('0'), 'OUT-NEXT-DATE': Decimal('0'), 'RETURN-CODE': Decimal('0')}\n\ndef main():\n    state = initial_state()\n    main_para(state)\nif __name__ == '__main__':\n    main()\n",
+            "status": "survived",
+            "python_status": "ok"
+          }
+        ]
+      },
+      "diffs": [],
+      "assumptions": [
+        "IN-DATE is stored in state as a Decimal value from DISPLAY PIC 9(8).",
+        "OUT-NEXT-DATE is a DISPLAY PIC 9(8) numeric field receiving a Decimal.",
+        "OUT-STATUS is a DISPLAY PIC X field receiving a character string."
+      ],
+      "explanation": "Translated from COBOL lines 94\u2013100; inspect assumptions and execution evidence.",
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": "f629c92993c533fd46e621fd11d304c1a890433de84d8636ef45b0d3ea1c7035"
+    },
+    {
+      "id": "write_statement",
+      "name": "WRITE-STATEMENT",
+      "source_lines": [
+        101,
+        106
+      ],
+      "cobol": "       WRITE-STATEMENT.\n           WRITE STATEMENT-RECORD\n           IF OUTPUT-STATUS NOT = \"00\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.",
+      "python": "def write_statement(state):\n    statement_codec = cobol_rt.RecordCodec([{'name': 'OUT-ID', 'pic': '9(6)', 'usage': 'DISPLAY', 'offset': 0, 'length': 6}, {'name': 'OUT-NAME', 'pic': 'X(8)', 'usage': 'DISPLAY', 'offset': 6, 'length': 8}, {'name': 'OUT-STATUS', 'pic': 'X', 'usage': 'DISPLAY', 'offset': 14, 'length': 1}, {'name': 'OUT-INTEREST', 'pic': '+999.99', 'usage': 'DISPLAY', 'offset': 15, 'length': 7}, {'name': 'OUT-BALANCE', 'pic': '+99999.99', 'usage': 'DISPLAY', 'offset': 22, 'length': 9}, {'name': 'OUT-UNSIGNED', 'pic': '9(3)V99', 'usage': 'DISPLAY', 'offset': 31, 'length': 5}, {'name': 'OUT-NEXT-DATE', 'pic': '9(8)', 'usage': 'DISPLAY', 'offset': 36, 'length': 8}])\n    statements = state['STATEMENTS']\n    rec_bytes = statement_codec.encode(state)\n    statements.write(rec_bytes)\n    state['OUTPUT-STATUS'] = statements.status\n    if state['OUTPUT-STATUS'] != '00':\n        state['RETURN-CODE'] = Decimal('12')\n        state['_stop'] = True\n        return",
+      "trust": "PARTIAL",
+      "sensitive": true,
+      "branch_coverage": 0.5,
+      "parity": true,
+      "reached": true,
+      "survivors": 0,
+      "unsupported": false,
+      "records": {
+        "total": 8,
+        "matched": 8,
+        "mismatched": 0
+      },
+      "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+      "mutants": {
+        "killed": 1,
+        "total": 1,
+        "survivors": []
+      },
+      "diffs": [],
+      "assumptions": [
+        "state['STATEMENTS'] contains an opened SequentialFile object for the STATEMENTS file.",
+        "Record offsets for STATEMENT-RECORD are converted to record-relative positions."
+      ],
+      "explanation": "Translated from COBOL lines 101\u2013106; inspect assumptions and execution evidence.",
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": "f6b020dc4ba65da96f423f42f17dab0226b94fe7a105860c79ae679ba7a00546"
+    }
+  ],
+  "replayed": false,
+  "claim": "Parity on tested inputs; not proof of equivalence.",
+  "baseline": false
+}

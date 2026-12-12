@@ -201,6 +201,7 @@ def evaluate(destination: Path, *, replay=False, config_path=None):
               "unexpanded planted coordinates to expanded analysis lines.",
               "`divergences_by_hazard_coarse` counts mismatched records against every hazard present in the",
               "failing function; it is an upper bound, not causal attribution.",
-              "Cost is `n/a` when no price is configured even though tokens were spent."]
+              "Identical cached model requests record zero tokens and cost; use a cold run for operational",
+              "usage. Cost is `n/a` when no price is configured even though tokens were spent."]
     (destination / "README.md").write_text("\n".join(table) + "\n")
     return {"runs": runs, "summary": summary}

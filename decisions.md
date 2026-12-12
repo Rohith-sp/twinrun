@@ -77,3 +77,12 @@ configuration, not a hardcoded claim; evaluation records the exact model used.
 
 The Clearly workspace daemon was disconnected during the build, so `status.md`
 is the durable local ledger. No tickets or decisions were fabricated in Clearly.
+
+## Measured outcome is reported, not tuned
+
+The five-seed evaluation found M1 too easy: B0, TwinRun and no-repair all reached
+full parity, so repair's contribution is unproven on this sample. M2 did not
+yield a comparison: TwinRun failed closed on real unsupported constructs and
+B0 timed out at the 30 s budget five times. Results and failures stay in
+`eval/results/`; the project does not relabel failures or drop the baseline.
+

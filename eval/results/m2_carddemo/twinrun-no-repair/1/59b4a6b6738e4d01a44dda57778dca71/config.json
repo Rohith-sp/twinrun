@@ -1,0 +1,18 @@
+{
+  "model": "gemini-3.5-flash",
+  "repair_model": "",
+  "max_attempts": 5,
+  "max_repair_attempts": 3,
+  "timeout": 30,
+  "max_mutants": 12,
+  "seed": 1,
+  "generation": {
+    "temperature": 0,
+    "maxOutputTokens": 8192
+  },
+  "pricing": {
+    "input_per_million": null,
+    "output_per_million": null
+  },
+  "image": "twinrun-runtime:local"
+}

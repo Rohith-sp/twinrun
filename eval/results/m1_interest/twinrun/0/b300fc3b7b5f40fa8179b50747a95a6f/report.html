@@ -1,0 +1,3385 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>TwinRun evidence</title><h1>TwinRun evidence</h1><p>Live run evidence</p><p>Generated Python is a proposal, not proof of equivalence. TESTED means parity on exercised corpus records, all branches reached, and no surviving injected mutants. PARTIAL means parity with incomplete branches or surviving mutants. UNTESTED means missing evidence, a remaining difference, or unsupported constructs. SENSITIVE is independent and requires human sign-off. Mutation survivors may include equivalent mutants; review them rather than assuming they are faults. These checks establish parity on tested inputs only, never equivalence on unseen inputs.</p><h2>Generated and tested functions</h2><section><h3>main_para — PARTIAL SENSITIVE</h3><h4>Generated proposal and run evidence</h4><pre>{
+  &quot;assumptions&quot;: [
+    &quot;OPEN-FILES, READ-ACCOUNT, CALCULATE-STATEMENT, and WRITE-STATEMENT functions exist and accept state.&quot;,
+    &quot;File handles ACCOUNTS and STATEMENTS are stored in state as SequentialFile objects and support close().&quot;
+  ],
+  &quot;branch_coverage&quot;: 0.5833333333333334,
+  &quot;cobol&quot;: &quot;       MAIN.\n           PERFORM OPEN-FILES\n           PERFORM READ-ACCOUNT\n           PERFORM UNTIL EOF-FLAG = \&quot;Y\&quot;\n               PERFORM CALCULATE-STATEMENT\n               PERFORM WRITE-STATEMENT\n               PERFORM READ-ACCOUNT\n           END-PERFORM\n           CLOSE ACCOUNTS STATEMENTS\n           STOP RUN.&quot;,
+  &quot;diffs&quot;: [],
+  &quot;explanation&quot;: &quot;Translated from COBOL lines 42\u201351; inspect assumptions and execution evidence.&quot;,
+  &quot;id&quot;: &quot;main_para&quot;,
+  &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+  &quot;mutants&quot;: {
+    &quot;killed&quot;: 1,
+    &quot;survivors&quot;: [],
+    &quot;total&quot;: 1
+  },
+  &quot;name&quot;: &quot;MAIN&quot;,
+  &quot;parity&quot;: true,
+  &quot;prompt_hash&quot;: &quot;09a03ffaa4babdc7240f34f81e4ebf987a2452f8fce163ba74f174c6e95baf4c&quot;,
+  &quot;python&quot;: &quot;def main_para(state):\n    open_files(state)\n    if state.get(&#x27;_stop&#x27;):\n        return\n    read_account(state)\n    if state.get(&#x27;_stop&#x27;):\n        return\n    while state.get(&#x27;EOF-FLAG&#x27;) != &#x27;Y&#x27;:\n        calculate_statement(state)\n        if state.get(&#x27;_stop&#x27;):\n            return\n        write_statement(state)\n        if state.get(&#x27;_stop&#x27;):\n            return\n        read_account(state)\n        if state.get(&#x27;_stop&#x27;):\n            return\n    state[&#x27;ACCOUNTS&#x27;].close()\n    state[&#x27;STATEMENTS&#x27;].close()\n    state[&#x27;_stop&#x27;] = True\n    return&quot;,
+  &quot;reached&quot;: true,
+  &quot;record_attribution&quot;: &quot;Whole-module corpus counts; per-record function tracing is not inferred.&quot;,
+  &quot;records&quot;: {
+    &quot;matched&quot;: 8,
+    &quot;mismatched&quot;: 0,
+    &quot;total&quot;: 8
+  },
+  &quot;sensitive&quot;: true,
+  &quot;source_lines&quot;: [
+    42,
+    51
+  ],
+  &quot;survivors&quot;: 0,
+  &quot;trust&quot;: &quot;PARTIAL&quot;,
+  &quot;unsupported&quot;: false
+}</pre></section><section><h3>open_files — PARTIAL SENSITIVE</h3><h4>Generated proposal and run evidence</h4><pre>{
+  &quot;assumptions&quot;: [
+    &quot;ACCOUNTS is opened as LINE SEQUENTIAL INPUT with record length 39&quot;,
+    &quot;STATEMENTS is opened as LINE SEQUENTIAL OUTPUT with record length 44&quot;,
+    &quot;File handles are stored in state under file names ACCOUNTS and STATEMENTS&quot;,
+    &quot;INPUT-STATUS and OUTPUT-STATUS are updated from SequentialFile.status after opening&quot;
+  ],
+  &quot;branch_coverage&quot;: 0.5,
+  &quot;cobol&quot;: &quot;       OPEN-FILES.\n           OPEN INPUT ACCOUNTS\n           IF INPUT-STATUS NOT = \&quot;00\&quot;\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF\n           OPEN OUTPUT STATEMENTS\n           IF OUTPUT-STATUS NOT = \&quot;00\&quot;\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.&quot;,
+  &quot;diffs&quot;: [],
+  &quot;explanation&quot;: &quot;Translated from COBOL lines 52\u201362; inspect assumptions and execution evidence.&quot;,
+  &quot;id&quot;: &quot;open_files&quot;,
+  &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+  &quot;mutants&quot;: {
+    &quot;killed&quot;: 3,
+    &quot;survivors&quot;: [],
+    &quot;total&quot;: 3
+  },
+  &quot;name&quot;: &quot;OPEN-FILES&quot;,
+  &quot;parity&quot;: true,
+  &quot;prompt_hash&quot;: &quot;28791b91c8cb8f7284d9739843f24d9c6d7e85b243f210efac1378986e7559cf&quot;,
+  &quot;python&quot;: &quot;def open_files(state):\n    accounts = cobol_rt.SequentialFile(&#x27;input.dat&#x27;, 39, mode=&#x27;INPUT&#x27;, line_sequential=True)\n    accounts.open()\n    state[&#x27;ACCOUNTS&#x27;] = accounts\n    state[&#x27;INPUT-STATUS&#x27;] = accounts.status\n    if state[&#x27;INPUT-STATUS&#x27;] != &#x27;00&#x27;:\n        state[&#x27;RETURN-CODE&#x27;] = Decimal(&#x27;12&#x27;)\n        state[&#x27;_stop&#x27;] = True\n        return\n    statements = cobol_rt.SequentialFile(&#x27;output.dat&#x27;, 44, mode=&#x27;OUTPUT&#x27;, line_sequential=True)\n    statements.open()\n    state[&#x27;STATEMENTS&#x27;] = statements\n    state[&#x27;OUTPUT-STATUS&#x27;] = statements.status\n    if state[&#x27;OUTPUT-STATUS&#x27;] != &#x27;00&#x27;:\n        state[&#x27;RETURN-CODE&#x27;] = Decimal(&#x27;12&#x27;)\n        state[&#x27;_stop&#x27;] = True\n        return&quot;,
+  &quot;reached&quot;: true,
+  &quot;record_attribution&quot;: &quot;Whole-module corpus counts; per-record function tracing is not inferred.&quot;,
+  &quot;records&quot;: {
+    &quot;matched&quot;: 8,
+    &quot;mismatched&quot;: 0,
+    &quot;total&quot;: 8
+  },
+  &quot;sensitive&quot;: true,
+  &quot;source_lines&quot;: [
+    52,
+    62
+  ],
+  &quot;survivors&quot;: 0,
+  &quot;trust&quot;: &quot;PARTIAL&quot;,
+  &quot;unsupported&quot;: false
+}</pre></section><section><h3>read_account — PARTIAL SENSITIVE</h3><h4>Generated proposal and run evidence</h4><pre>{
+  &quot;assumptions&quot;: [
+    &quot;ACCOUNTS file object stored in state[&#x27;ACCOUNTS&#x27;] is a SequentialFile instance.&quot;,
+    &quot;RecordCodec is used to decode raw bytes read from line sequential input into record fields.&quot;,
+    &quot;EOF-FLAG is updated to &#x27;Y&#x27; when AT END condition occurs (file status &#x27;10&#x27; or read returned None).&quot;
+  ],
+  &quot;branch_coverage&quot;: 0.8333333333333334,
+  &quot;cobol&quot;: &quot;       READ-ACCOUNT.\n           READ ACCOUNTS\n               AT END MOVE \&quot;Y\&quot; TO EOF-FLAG\n           END-READ\n           IF INPUT-STATUS NOT = \&quot;00\&quot; AND NOT = \&quot;10\&quot;\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.&quot;,
+  &quot;diffs&quot;: [],
+  &quot;explanation&quot;: &quot;Translated from COBOL lines 63\u201370; inspect assumptions and execution evidence.&quot;,
+  &quot;id&quot;: &quot;read_account&quot;,
+  &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+  &quot;mutants&quot;: {
+    &quot;killed&quot;: 2,
+    &quot;survivors&quot;: [],
+    &quot;total&quot;: 2
+  },
+  &quot;name&quot;: &quot;READ-ACCOUNT&quot;,
+  &quot;parity&quot;: true,
+  &quot;prompt_hash&quot;: &quot;7d3a3f35f76d3457212a3ff4ebf294d1600700eb104e0ba09a656c49780d6769&quot;,
+  &quot;python&quot;: &quot;def read_account(state):\n    accounts = state[&#x27;ACCOUNTS&#x27;]\n    rec_bytes = accounts.read()\n    state[&#x27;INPUT-STATUS&#x27;] = accounts.status\n    if state[&#x27;INPUT-STATUS&#x27;] == &#x27;10&#x27; or rec_bytes is None:\n        state[&#x27;EOF-FLAG&#x27;] = &#x27;Y&#x27;\n    else:\n        account_codec = cobol_rt.RecordCodec([{&#x27;name&#x27;: &#x27;IN-ID&#x27;, &#x27;pic&#x27;: &#x27;9(6)&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 0, &#x27;length&#x27;: 6}, {&#x27;name&#x27;: &#x27;IN-SIGN&#x27;, &#x27;pic&#x27;: &#x27;X&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 6, &#x27;length&#x27;: 1}, {&#x27;name&#x27;: &#x27;IN-BALANCE&#x27;, &#x27;pic&#x27;: &#x27;9(5)V99&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 7, &#x27;length&#x27;: 7}, {&#x27;name&#x27;: &#x27;IN-RATE&#x27;, &#x27;pic&#x27;: &#x27;9V9(4)&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 14, &#x27;length&#x27;: 5}, {&#x27;name&#x27;: &#x27;IN-DATE&#x27;, &#x27;pic&#x27;: &#x27;9(8)&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 19, &#x27;length&#x27;: 8}, {&#x27;name&#x27;: &#x27;IN-NAME&#x27;, &#x27;pic&#x27;: &#x27;X(12)&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 27, &#x27;length&#x27;: 12}])\n        decoded = account_codec.decode(rec_bytes)\n        for key, val in decoded.items():\n            state[key] = val\n    if state[&#x27;INPUT-STATUS&#x27;] != &#x27;00&#x27; and state[&#x27;INPUT-STATUS&#x27;] != &#x27;10&#x27;:\n        state[&#x27;RETURN-CODE&#x27;] = Decimal(&#x27;12&#x27;)\n        state[&#x27;_stop&#x27;] = True\n        return&quot;,
+  &quot;reached&quot;: true,
+  &quot;record_attribution&quot;: &quot;Whole-module corpus counts; per-record function tracing is not inferred.&quot;,
+  &quot;records&quot;: {
+    &quot;matched&quot;: 8,
+    &quot;mismatched&quot;: 0,
+    &quot;total&quot;: 8
+  },
+  &quot;sensitive&quot;: true,
+  &quot;source_lines&quot;: [
+    63,
+    70
+  ],
+  &quot;survivors&quot;: 0,
+  &quot;trust&quot;: &quot;PARTIAL&quot;,
+  &quot;unsupported&quot;: false
+}</pre></section><section><h3>calculate_statement — TESTED SENSITIVE</h3><h4>Generated proposal and run evidence</h4><pre>{
+  &quot;assumptions&quot;: [
+    &quot;INITIALIZE STATEMENT-RECORD initializes numeric and edited numeric fields to 0 (Decimal(&#x27;0&#x27;)) and text fields to spaces using cobol_rt.move.&quot;,
+    &quot;ON SIZE ERROR clauses are handled via inline callbacks passed to cobol_rt.compute.&quot;,
+    &quot;Numeric arithmetic operations are translated strictly using cobol_rt routines without Python arithmetic operators.&quot;
+  ],
+  &quot;branch_coverage&quot;: 1.0,
+  &quot;cobol&quot;: &quot;       CALCULATE-STATEMENT.\n           INITIALIZE STATEMENT-RECORD\n           MOVE IN-ID TO OUT-ID\n           MOVE IN-NAME TO OUT-NAME\n           MOVE \&quot;A\&quot; TO OUT-STATUS\n           MOVE IN-BALANCE TO BALANCE-AMOUNT\n           IF IN-SIGN = \&quot;-\&quot;\n               COMPUTE BALANCE-AMOUNT = 0 - BALANCE-AMOUNT\n           END-IF\n           MOVE ZERO TO INTEREST-AMOUNT\n           COMPUTE INTEREST-AMOUNT ROUNDED =\n               BALANCE-AMOUNT * IN-RATE\n               ON SIZE ERROR MOVE \&quot;O\&quot; TO OUT-STATUS\n           END-COMPUTE\n           MOVE BALANCE-AMOUNT TO NEW-BALANCE\n           COMPUTE NEW-BALANCE = BALANCE-AMOUNT + INTEREST-AMOUNT\n               ON SIZE ERROR MOVE \&quot;B\&quot; TO OUT-STATUS\n           END-COMPUTE\n           MOVE INTEREST-AMOUNT TO UNSIGNED-INTEREST\n           MOVE INTEREST-AMOUNT TO OUT-INTEREST\n           MOVE NEW-BALANCE TO OUT-BALANCE\n           MOVE UNSIGNED-INTEREST TO OUT-UNSIGNED\n           PERFORM ADVANCE-LEGACY-DATE.&quot;,
+  &quot;diffs&quot;: [],
+  &quot;explanation&quot;: &quot;Translated from COBOL lines 71\u201393; inspect assumptions and execution evidence.&quot;,
+  &quot;id&quot;: &quot;calculate_statement&quot;,
+  &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+  &quot;mutants&quot;: {
+    &quot;killed&quot;: 1,
+    &quot;survivors&quot;: [],
+    &quot;total&quot;: 1
+  },
+  &quot;name&quot;: &quot;CALCULATE-STATEMENT&quot;,
+  &quot;parity&quot;: true,
+  &quot;prompt_hash&quot;: &quot;8337745c577e77a1966a80452469b1aea14fec92c75263046cd35c5ee38032a0&quot;,
+  &quot;python&quot;: &quot;def calculate_statement(state):\n    state[&#x27;OUT-ID&#x27;] = cobol_rt.move(Decimal(&#x27;0&#x27;), &#x27;9(6)&#x27;)\n    state[&#x27;OUT-NAME&#x27;] = cobol_rt.move(&#x27;&#x27;, &#x27;X(8)&#x27;)\n    state[&#x27;OUT-STATUS&#x27;] = cobol_rt.move(&#x27;&#x27;, &#x27;X&#x27;)\n    state[&#x27;OUT-INTEREST&#x27;] = cobol_rt.move(Decimal(&#x27;0&#x27;), &#x27;+999.99&#x27;)\n    state[&#x27;OUT-BALANCE&#x27;] = cobol_rt.move(Decimal(&#x27;0&#x27;), &#x27;+99999.99&#x27;)\n    state[&#x27;OUT-UNSIGNED&#x27;] = cobol_rt.move(Decimal(&#x27;0&#x27;), &#x27;9(3)V99&#x27;)\n    state[&#x27;OUT-NEXT-DATE&#x27;] = cobol_rt.move(Decimal(&#x27;0&#x27;), &#x27;9(8)&#x27;)\n    state[&#x27;OUT-ID&#x27;] = cobol_rt.move(state[&#x27;IN-ID&#x27;], &#x27;9(6)&#x27;)\n    state[&#x27;OUT-NAME&#x27;] = cobol_rt.move(state[&#x27;IN-NAME&#x27;], &#x27;X(8)&#x27;)\n    state[&#x27;OUT-STATUS&#x27;] = cobol_rt.move(&#x27;A&#x27;, &#x27;X&#x27;)\n    state[&#x27;BALANCE-AMOUNT&#x27;] = cobol_rt.move(state[&#x27;IN-BALANCE&#x27;], &#x27;S9(5)V99&#x27;)\n    if state[&#x27;IN-SIGN&#x27;] == &#x27;-&#x27;:\n        state[&#x27;BALANCE-AMOUNT&#x27;] = cobol_rt.compute(cobol_rt.subtract(Decimal(&#x27;0&#x27;), state[&#x27;BALANCE-AMOUNT&#x27;]), &#x27;S9(5)V99&#x27;)\n    state[&#x27;INTEREST-AMOUNT&#x27;] = cobol_rt.move(Decimal(&#x27;0&#x27;), &#x27;S9(3)V99&#x27;)\n\n    def on_size_error_interest():\n        state[&#x27;OUT-STATUS&#x27;] = cobol_rt.move(&#x27;O&#x27;, &#x27;X&#x27;)\n    state[&#x27;INTEREST-AMOUNT&#x27;] = cobol_rt.compute(cobol_rt.multiply(state[&#x27;BALANCE-AMOUNT&#x27;], state[&#x27;IN-RATE&#x27;]), &#x27;S9(3)V99&#x27;, rounded=True, current=state[&#x27;INTEREST-AMOUNT&#x27;], on_size_error=on_size_error_interest)\n    state[&#x27;NEW-BALANCE&#x27;] = cobol_rt.move(state[&#x27;BALANCE-AMOUNT&#x27;], &#x27;S9(5)V99&#x27;)\n\n    def on_size_error_balance():\n        state[&#x27;OUT-STATUS&#x27;] = cobol_rt.move(&#x27;B&#x27;, &#x27;X&#x27;)\n    state[&#x27;NEW-BALANCE&#x27;] = cobol_rt.compute(cobol_rt.add(state[&#x27;BALANCE-AMOUNT&#x27;], state[&#x27;INTEREST-AMOUNT&#x27;]), &#x27;S9(5)V99&#x27;, current=state[&#x27;NEW-BALANCE&#x27;], on_size_error=on_size_error_balance)\n    state[&#x27;UNSIGNED-INTEREST&#x27;] = cobol_rt.move(state[&#x27;INTEREST-AMOUNT&#x27;], &#x27;9(3)V99&#x27;)\n    state[&#x27;OUT-INTEREST&#x27;] = cobol_rt.move(state[&#x27;INTEREST-AMOUNT&#x27;], &#x27;+999.99&#x27;)\n    state[&#x27;OUT-BALANCE&#x27;] = cobol_rt.move(state[&#x27;NEW-BALANCE&#x27;], &#x27;+99999.99&#x27;)\n    state[&#x27;OUT-UNSIGNED&#x27;] = cobol_rt.move(state[&#x27;UNSIGNED-INTEREST&#x27;], &#x27;9(3)V99&#x27;)\n    advance_legacy_date(state)&quot;,
+  &quot;reached&quot;: true,
+  &quot;record_attribution&quot;: &quot;Whole-module corpus counts; per-record function tracing is not inferred.&quot;,
+  &quot;records&quot;: {
+    &quot;matched&quot;: 8,
+    &quot;mismatched&quot;: 0,
+    &quot;total&quot;: 8
+  },
+  &quot;sensitive&quot;: true,
+  &quot;source_lines&quot;: [
+    71,
+    93
+  ],
+  &quot;survivors&quot;: 0,
+  &quot;trust&quot;: &quot;TESTED&quot;,
+  &quot;unsupported&quot;: false
+}</pre></section><section><h3>advance_legacy_date — PARTIAL SENSITIVE</h3><h4>Generated proposal and run evidence</h4><pre>{
+  &quot;assumptions&quot;: [
+    &quot;IN-DATE is stored in state as a Decimal value from DISPLAY PIC 9(8).&quot;,
+    &quot;OUT-NEXT-DATE is a DISPLAY PIC 9(8) numeric field receiving a Decimal.&quot;,
+    &quot;OUT-STATUS is a DISPLAY PIC X field receiving a character string.&quot;
+  ],
+  &quot;branch_coverage&quot;: 1.0,
+  &quot;cobol&quot;: &quot;       ADVANCE-LEGACY-DATE.\n      * This legacy rule increments a number, NOT a calendar date.\n      * Preserve its December 32 / February 30 behavior in translation.\n           COMPUTE OUT-NEXT-DATE = IN-DATE + 1\n           IF IN-DATE &lt; 19000101 OR IN-DATE &gt; 20991231\n               MOVE \&quot;D\&quot; TO OUT-STATUS\n           END-IF.&quot;,
+  &quot;diffs&quot;: [],
+  &quot;explanation&quot;: &quot;Translated from COBOL lines 94\u2013100; inspect assumptions and execution evidence.&quot;,
+  &quot;id&quot;: &quot;advance_legacy_date&quot;,
+  &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+  &quot;mutants&quot;: {
+    &quot;killed&quot;: 0,
+    &quot;survivors&quot;: [],
+    &quot;total&quot;: 0
+  },
+  &quot;name&quot;: &quot;ADVANCE-LEGACY-DATE&quot;,
+  &quot;parity&quot;: true,
+  &quot;prompt_hash&quot;: &quot;f629c92993c533fd46e621fd11d304c1a890433de84d8636ef45b0d3ea1c7035&quot;,
+  &quot;python&quot;: &quot;def advance_legacy_date(state):\n    state[&#x27;OUT-NEXT-DATE&#x27;] = cobol_rt.compute(cobol_rt.add(state[&#x27;IN-DATE&#x27;], Decimal(&#x27;1&#x27;)), &#x27;9(8)&#x27;)\n    if state[&#x27;IN-DATE&#x27;] &lt; Decimal(&#x27;19000101&#x27;) or state[&#x27;IN-DATE&#x27;] &gt; Decimal(&#x27;20991231&#x27;):\n        state[&#x27;OUT-STATUS&#x27;] = cobol_rt.move(&#x27;D&#x27;, &#x27;X&#x27;)&quot;,
+  &quot;reached&quot;: true,
+  &quot;record_attribution&quot;: &quot;Whole-module corpus counts; per-record function tracing is not inferred.&quot;,
+  &quot;records&quot;: {
+    &quot;matched&quot;: 8,
+    &quot;mismatched&quot;: 0,
+    &quot;total&quot;: 8
+  },
+  &quot;sensitive&quot;: true,
+  &quot;source_lines&quot;: [
+    94,
+    100
+  ],
+  &quot;survivors&quot;: 1,
+  &quot;trust&quot;: &quot;PARTIAL&quot;,
+  &quot;unsupported&quot;: false
+}</pre></section><section><h3>write_statement — PARTIAL SENSITIVE</h3><h4>Generated proposal and run evidence</h4><pre>{
+  &quot;assumptions&quot;: [
+    &quot;state[&#x27;STATEMENTS&#x27;] contains an opened SequentialFile object for the STATEMENTS file.&quot;,
+    &quot;Record offsets for STATEMENT-RECORD are converted to record-relative positions.&quot;
+  ],
+  &quot;branch_coverage&quot;: 0.5,
+  &quot;cobol&quot;: &quot;       WRITE-STATEMENT.\n           WRITE STATEMENT-RECORD\n           IF OUTPUT-STATUS NOT = \&quot;00\&quot;\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.&quot;,
+  &quot;diffs&quot;: [],
+  &quot;explanation&quot;: &quot;Translated from COBOL lines 101\u2013106; inspect assumptions and execution evidence.&quot;,
+  &quot;id&quot;: &quot;write_statement&quot;,
+  &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+  &quot;mutants&quot;: {
+    &quot;killed&quot;: 5,
+    &quot;survivors&quot;: [],
+    &quot;total&quot;: 5
+  },
+  &quot;name&quot;: &quot;WRITE-STATEMENT&quot;,
+  &quot;parity&quot;: true,
+  &quot;prompt_hash&quot;: &quot;f6b020dc4ba65da96f423f42f17dab0226b94fe7a105860c79ae679ba7a00546&quot;,
+  &quot;python&quot;: &quot;def write_statement(state):\n    statement_codec = cobol_rt.RecordCodec([{&#x27;name&#x27;: &#x27;OUT-ID&#x27;, &#x27;pic&#x27;: &#x27;9(6)&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 0, &#x27;length&#x27;: 6}, {&#x27;name&#x27;: &#x27;OUT-NAME&#x27;, &#x27;pic&#x27;: &#x27;X(8)&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 6, &#x27;length&#x27;: 8}, {&#x27;name&#x27;: &#x27;OUT-STATUS&#x27;, &#x27;pic&#x27;: &#x27;X&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 14, &#x27;length&#x27;: 1}, {&#x27;name&#x27;: &#x27;OUT-INTEREST&#x27;, &#x27;pic&#x27;: &#x27;+999.99&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 15, &#x27;length&#x27;: 7}, {&#x27;name&#x27;: &#x27;OUT-BALANCE&#x27;, &#x27;pic&#x27;: &#x27;+99999.99&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 22, &#x27;length&#x27;: 9}, {&#x27;name&#x27;: &#x27;OUT-UNSIGNED&#x27;, &#x27;pic&#x27;: &#x27;9(3)V99&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 31, &#x27;length&#x27;: 5}, {&#x27;name&#x27;: &#x27;OUT-NEXT-DATE&#x27;, &#x27;pic&#x27;: &#x27;9(8)&#x27;, &#x27;usage&#x27;: &#x27;DISPLAY&#x27;, &#x27;offset&#x27;: 36, &#x27;length&#x27;: 8}])\n    statements = state[&#x27;STATEMENTS&#x27;]\n    rec_bytes = statement_codec.encode(state)\n    statements.write(rec_bytes)\n    state[&#x27;OUTPUT-STATUS&#x27;] = statements.status\n    if state[&#x27;OUTPUT-STATUS&#x27;] != &#x27;00&#x27;:\n        state[&#x27;RETURN-CODE&#x27;] = Decimal(&#x27;12&#x27;)\n        state[&#x27;_stop&#x27;] = True\n        return&quot;,
+  &quot;reached&quot;: true,
+  &quot;record_attribution&quot;: &quot;Whole-module corpus counts; per-record function tracing is not inferred.&quot;,
+  &quot;records&quot;: {
+    &quot;matched&quot;: 8,
+    &quot;mismatched&quot;: 0,
+    &quot;total&quot;: 8
+  },
+  &quot;sensitive&quot;: true,
+  &quot;source_lines&quot;: [
+    101,
+    106
+  ],
+  &quot;survivors&quot;: 0,
+  &quot;trust&quot;: &quot;PARTIAL&quot;,
+  &quot;unsupported&quot;: false
+}</pre></section><h2>Analysis and unresolved uncertainty</h2><pre>{
+  &quot;ast&quot;: [
+    {
+      &quot;line&quot;: 43,
+      &quot;line_end&quot;: 43,
+      &quot;paragraph&quot;: &quot;MAIN&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;PERFORM OPEN-FILES&quot;,
+      &quot;verb&quot;: &quot;PERFORM&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 44,
+      &quot;line_end&quot;: 44,
+      &quot;paragraph&quot;: &quot;MAIN&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;PERFORM READ-ACCOUNT&quot;,
+      &quot;verb&quot;: &quot;PERFORM&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 45,
+      &quot;line_end&quot;: 45,
+      &quot;paragraph&quot;: &quot;MAIN&quot;,
+      &quot;reads&quot;: [
+        &quot;EOF-FLAG&quot;
+      ],
+      &quot;source&quot;: &quot;PERFORM UNTIL EOF-FLAG = \&quot;Y\&quot;&quot;,
+      &quot;verb&quot;: &quot;PERFORM&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 46,
+      &quot;line_end&quot;: 46,
+      &quot;paragraph&quot;: &quot;MAIN&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;PERFORM CALCULATE-STATEMENT&quot;,
+      &quot;verb&quot;: &quot;PERFORM&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 47,
+      &quot;line_end&quot;: 47,
+      &quot;paragraph&quot;: &quot;MAIN&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;PERFORM WRITE-STATEMENT&quot;,
+      &quot;verb&quot;: &quot;PERFORM&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 48,
+      &quot;line_end&quot;: 48,
+      &quot;paragraph&quot;: &quot;MAIN&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;PERFORM READ-ACCOUNT&quot;,
+      &quot;verb&quot;: &quot;PERFORM&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 49,
+      &quot;line_end&quot;: 49,
+      &quot;paragraph&quot;: &quot;MAIN&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;END-PERFORM&quot;,
+      &quot;verb&quot;: &quot;END-PERFORM&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 50,
+      &quot;line_end&quot;: 50,
+      &quot;paragraph&quot;: &quot;MAIN&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;CLOSE ACCOUNTS STATEMENTS&quot;,
+      &quot;verb&quot;: &quot;CLOSE&quot;,
+      &quot;writes&quot;: [
+        &quot;INPUT-STATUS&quot;,
+        &quot;OUTPUT-STATUS&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 51,
+      &quot;line_end&quot;: 51,
+      &quot;paragraph&quot;: &quot;MAIN&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;STOP RUN&quot;,
+      &quot;verb&quot;: &quot;STOP&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 53,
+      &quot;line_end&quot;: 53,
+      &quot;paragraph&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;OPEN INPUT ACCOUNTS&quot;,
+      &quot;verb&quot;: &quot;OPEN&quot;,
+      &quot;writes&quot;: [
+        &quot;INPUT-STATUS&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 54,
+      &quot;line_end&quot;: 54,
+      &quot;paragraph&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reads&quot;: [
+        &quot;INPUT-STATUS&quot;
+      ],
+      &quot;source&quot;: &quot;IF INPUT-STATUS NOT = \&quot;00\&quot;&quot;,
+      &quot;verb&quot;: &quot;IF&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 55,
+      &quot;line_end&quot;: 55,
+      &quot;paragraph&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;MOVE 12 TO RETURN-CODE&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;RETURN-CODE&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 56,
+      &quot;line_end&quot;: 56,
+      &quot;paragraph&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;STOP RUN&quot;,
+      &quot;verb&quot;: &quot;STOP&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 57,
+      &quot;line_end&quot;: 57,
+      &quot;paragraph&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;END-IF&quot;,
+      &quot;verb&quot;: &quot;END-IF&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 58,
+      &quot;line_end&quot;: 58,
+      &quot;paragraph&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;OPEN OUTPUT STATEMENTS&quot;,
+      &quot;verb&quot;: &quot;OPEN&quot;,
+      &quot;writes&quot;: [
+        &quot;OUTPUT-STATUS&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 59,
+      &quot;line_end&quot;: 59,
+      &quot;paragraph&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reads&quot;: [
+        &quot;OUTPUT-STATUS&quot;
+      ],
+      &quot;source&quot;: &quot;IF OUTPUT-STATUS NOT = \&quot;00\&quot;&quot;,
+      &quot;verb&quot;: &quot;IF&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 60,
+      &quot;line_end&quot;: 60,
+      &quot;paragraph&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;MOVE 12 TO RETURN-CODE&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;RETURN-CODE&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 61,
+      &quot;line_end&quot;: 61,
+      &quot;paragraph&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;STOP RUN&quot;,
+      &quot;verb&quot;: &quot;STOP&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 62,
+      &quot;line_end&quot;: 62,
+      &quot;paragraph&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;END-IF&quot;,
+      &quot;verb&quot;: &quot;END-IF&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 64,
+      &quot;line_end&quot;: 64,
+      &quot;paragraph&quot;: &quot;READ-ACCOUNT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;READ ACCOUNTS&quot;,
+      &quot;verb&quot;: &quot;READ&quot;,
+      &quot;writes&quot;: [
+        &quot;ACCOUNT-RECORD&quot;,
+        &quot;IN-BALANCE&quot;,
+        &quot;IN-DATE&quot;,
+        &quot;IN-ID&quot;,
+        &quot;IN-NAME&quot;,
+        &quot;IN-RATE&quot;,
+        &quot;IN-SIGN&quot;,
+        &quot;INPUT-STATUS&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 65,
+      &quot;line_end&quot;: 65,
+      &quot;paragraph&quot;: &quot;READ-ACCOUNT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;MOVE \&quot;Y\&quot; TO EOF-FLAG&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;EOF-FLAG&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 66,
+      &quot;line_end&quot;: 66,
+      &quot;paragraph&quot;: &quot;READ-ACCOUNT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;END-READ&quot;,
+      &quot;verb&quot;: &quot;END-READ&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 67,
+      &quot;line_end&quot;: 67,
+      &quot;paragraph&quot;: &quot;READ-ACCOUNT&quot;,
+      &quot;reads&quot;: [
+        &quot;INPUT-STATUS&quot;
+      ],
+      &quot;source&quot;: &quot;IF INPUT-STATUS NOT = \&quot;00\&quot; AND NOT = \&quot;10\&quot;&quot;,
+      &quot;verb&quot;: &quot;IF&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 68,
+      &quot;line_end&quot;: 68,
+      &quot;paragraph&quot;: &quot;READ-ACCOUNT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;MOVE 12 TO RETURN-CODE&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;RETURN-CODE&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 69,
+      &quot;line_end&quot;: 69,
+      &quot;paragraph&quot;: &quot;READ-ACCOUNT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;STOP RUN&quot;,
+      &quot;verb&quot;: &quot;STOP&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 70,
+      &quot;line_end&quot;: 70,
+      &quot;paragraph&quot;: &quot;READ-ACCOUNT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;END-IF&quot;,
+      &quot;verb&quot;: &quot;END-IF&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 72,
+      &quot;line_end&quot;: 72,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;INITIALIZE STATEMENT-RECORD&quot;,
+      &quot;verb&quot;: &quot;INITIALIZE&quot;,
+      &quot;writes&quot;: [
+        &quot;OUT-BALANCE&quot;,
+        &quot;OUT-ID&quot;,
+        &quot;OUT-INTEREST&quot;,
+        &quot;OUT-NAME&quot;,
+        &quot;OUT-NEXT-DATE&quot;,
+        &quot;OUT-STATUS&quot;,
+        &quot;OUT-UNSIGNED&quot;,
+        &quot;STATEMENT-RECORD&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 73,
+      &quot;line_end&quot;: 73,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;IN-ID&quot;
+      ],
+      &quot;source&quot;: &quot;MOVE IN-ID TO OUT-ID&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;OUT-ID&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 74,
+      &quot;line_end&quot;: 74,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;IN-NAME&quot;
+      ],
+      &quot;source&quot;: &quot;MOVE IN-NAME TO OUT-NAME&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;OUT-NAME&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 75,
+      &quot;line_end&quot;: 75,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;MOVE \&quot;A\&quot; TO OUT-STATUS&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;OUT-STATUS&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 76,
+      &quot;line_end&quot;: 76,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;IN-BALANCE&quot;
+      ],
+      &quot;source&quot;: &quot;MOVE IN-BALANCE TO BALANCE-AMOUNT&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;BALANCE-AMOUNT&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 77,
+      &quot;line_end&quot;: 77,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;IN-SIGN&quot;
+      ],
+      &quot;source&quot;: &quot;IF IN-SIGN = \&quot;-\&quot;&quot;,
+      &quot;verb&quot;: &quot;IF&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 78,
+      &quot;line_end&quot;: 78,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;BALANCE-AMOUNT&quot;
+      ],
+      &quot;source&quot;: &quot;COMPUTE BALANCE-AMOUNT = 0 - BALANCE-AMOUNT&quot;,
+      &quot;verb&quot;: &quot;COMPUTE&quot;,
+      &quot;writes&quot;: [
+        &quot;BALANCE-AMOUNT&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 79,
+      &quot;line_end&quot;: 79,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;END-IF&quot;,
+      &quot;verb&quot;: &quot;END-IF&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 80,
+      &quot;line_end&quot;: 80,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;MOVE ZERO TO INTEREST-AMOUNT&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;INTEREST-AMOUNT&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 81,
+      &quot;line_end&quot;: 82,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;BALANCE-AMOUNT&quot;,
+        &quot;IN-RATE&quot;
+      ],
+      &quot;source&quot;: &quot;COMPUTE INTEREST-AMOUNT ROUNDED = BALANCE-AMOUNT * IN-RATE&quot;,
+      &quot;verb&quot;: &quot;COMPUTE&quot;,
+      &quot;writes&quot;: [
+        &quot;INTEREST-AMOUNT&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 83,
+      &quot;line_end&quot;: 83,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;MOVE \&quot;O\&quot; TO OUT-STATUS&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;OUT-STATUS&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 84,
+      &quot;line_end&quot;: 84,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;END-COMPUTE&quot;,
+      &quot;verb&quot;: &quot;END-COMPUTE&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 85,
+      &quot;line_end&quot;: 85,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;BALANCE-AMOUNT&quot;
+      ],
+      &quot;source&quot;: &quot;MOVE BALANCE-AMOUNT TO NEW-BALANCE&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;NEW-BALANCE&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 86,
+      &quot;line_end&quot;: 86,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;BALANCE-AMOUNT&quot;,
+        &quot;INTEREST-AMOUNT&quot;
+      ],
+      &quot;source&quot;: &quot;COMPUTE NEW-BALANCE = BALANCE-AMOUNT + INTEREST-AMOUNT&quot;,
+      &quot;verb&quot;: &quot;COMPUTE&quot;,
+      &quot;writes&quot;: [
+        &quot;NEW-BALANCE&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 87,
+      &quot;line_end&quot;: 87,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;MOVE \&quot;B\&quot; TO OUT-STATUS&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;OUT-STATUS&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 88,
+      &quot;line_end&quot;: 88,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;END-COMPUTE&quot;,
+      &quot;verb&quot;: &quot;END-COMPUTE&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 89,
+      &quot;line_end&quot;: 89,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;INTEREST-AMOUNT&quot;
+      ],
+      &quot;source&quot;: &quot;MOVE INTEREST-AMOUNT TO UNSIGNED-INTEREST&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;UNSIGNED-INTEREST&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 90,
+      &quot;line_end&quot;: 90,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;INTEREST-AMOUNT&quot;
+      ],
+      &quot;source&quot;: &quot;MOVE INTEREST-AMOUNT TO OUT-INTEREST&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;OUT-INTEREST&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 91,
+      &quot;line_end&quot;: 91,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;NEW-BALANCE&quot;
+      ],
+      &quot;source&quot;: &quot;MOVE NEW-BALANCE TO OUT-BALANCE&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;OUT-BALANCE&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 92,
+      &quot;line_end&quot;: 92,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;UNSIGNED-INTEREST&quot;
+      ],
+      &quot;source&quot;: &quot;MOVE UNSIGNED-INTEREST TO OUT-UNSIGNED&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;OUT-UNSIGNED&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 93,
+      &quot;line_end&quot;: 93,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;PERFORM ADVANCE-LEGACY-DATE&quot;,
+      &quot;verb&quot;: &quot;PERFORM&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 97,
+      &quot;line_end&quot;: 97,
+      &quot;paragraph&quot;: &quot;ADVANCE-LEGACY-DATE&quot;,
+      &quot;reads&quot;: [
+        &quot;IN-DATE&quot;
+      ],
+      &quot;source&quot;: &quot;COMPUTE OUT-NEXT-DATE = IN-DATE + 1&quot;,
+      &quot;verb&quot;: &quot;COMPUTE&quot;,
+      &quot;writes&quot;: [
+        &quot;OUT-NEXT-DATE&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 98,
+      &quot;line_end&quot;: 98,
+      &quot;paragraph&quot;: &quot;ADVANCE-LEGACY-DATE&quot;,
+      &quot;reads&quot;: [
+        &quot;IN-DATE&quot;
+      ],
+      &quot;source&quot;: &quot;IF IN-DATE &lt; 19000101 OR IN-DATE &gt; 20991231&quot;,
+      &quot;verb&quot;: &quot;IF&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 99,
+      &quot;line_end&quot;: 99,
+      &quot;paragraph&quot;: &quot;ADVANCE-LEGACY-DATE&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;MOVE \&quot;D\&quot; TO OUT-STATUS&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;OUT-STATUS&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 100,
+      &quot;line_end&quot;: 100,
+      &quot;paragraph&quot;: &quot;ADVANCE-LEGACY-DATE&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;END-IF&quot;,
+      &quot;verb&quot;: &quot;END-IF&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 102,
+      &quot;line_end&quot;: 102,
+      &quot;paragraph&quot;: &quot;WRITE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;OUT-BALANCE&quot;,
+        &quot;OUT-ID&quot;,
+        &quot;OUT-INTEREST&quot;,
+        &quot;OUT-NAME&quot;,
+        &quot;OUT-NEXT-DATE&quot;,
+        &quot;OUT-STATUS&quot;,
+        &quot;OUT-UNSIGNED&quot;,
+        &quot;STATEMENT-RECORD&quot;
+      ],
+      &quot;source&quot;: &quot;WRITE STATEMENT-RECORD&quot;,
+      &quot;verb&quot;: &quot;WRITE&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 103,
+      &quot;line_end&quot;: 103,
+      &quot;paragraph&quot;: &quot;WRITE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;OUTPUT-STATUS&quot;
+      ],
+      &quot;source&quot;: &quot;IF OUTPUT-STATUS NOT = \&quot;00\&quot;&quot;,
+      &quot;verb&quot;: &quot;IF&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 104,
+      &quot;line_end&quot;: 104,
+      &quot;paragraph&quot;: &quot;WRITE-STATEMENT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;MOVE 12 TO RETURN-CODE&quot;,
+      &quot;verb&quot;: &quot;MOVE&quot;,
+      &quot;writes&quot;: [
+        &quot;RETURN-CODE&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 105,
+      &quot;line_end&quot;: 105,
+      &quot;paragraph&quot;: &quot;WRITE-STATEMENT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;STOP RUN&quot;,
+      &quot;verb&quot;: &quot;STOP&quot;,
+      &quot;writes&quot;: []
+    },
+    {
+      &quot;line&quot;: 106,
+      &quot;line_end&quot;: 106,
+      &quot;paragraph&quot;: &quot;WRITE-STATEMENT&quot;,
+      &quot;reads&quot;: [],
+      &quot;source&quot;: &quot;END-IF&quot;,
+      &quot;verb&quot;: &quot;END-IF&quot;,
+      &quot;writes&quot;: []
+    }
+  ],
+  &quot;calls&quot;: [
+    {
+      &quot;from&quot;: &quot;MAIN&quot;,
+      &quot;line&quot;: 43,
+      &quot;to&quot;: &quot;OPEN-FILES&quot;
+    },
+    {
+      &quot;from&quot;: &quot;MAIN&quot;,
+      &quot;line&quot;: 44,
+      &quot;to&quot;: &quot;READ-ACCOUNT&quot;
+    },
+    {
+      &quot;from&quot;: &quot;MAIN&quot;,
+      &quot;line&quot;: 46,
+      &quot;to&quot;: &quot;CALCULATE-STATEMENT&quot;
+    },
+    {
+      &quot;from&quot;: &quot;MAIN&quot;,
+      &quot;line&quot;: 47,
+      &quot;to&quot;: &quot;WRITE-STATEMENT&quot;
+    },
+    {
+      &quot;from&quot;: &quot;MAIN&quot;,
+      &quot;line&quot;: 48,
+      &quot;to&quot;: &quot;READ-ACCOUNT&quot;
+    },
+    {
+      &quot;from&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;line&quot;: 93,
+      &quot;to&quot;: &quot;ADVANCE-LEGACY-DATE&quot;
+    }
+  ],
+  &quot;conditions&quot;: [],
+  &quot;data&quot;: [
+    {
+      &quot;digits&quot;: 6,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 6,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 18,
+      &quot;name&quot;: &quot;IN-ID&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 0,
+      &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+      &quot;pic&quot;: &quot;9(6)&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 0,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 1,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 19,
+      &quot;name&quot;: &quot;IN-SIGN&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 6,
+      &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+      &quot;pic&quot;: &quot;X&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 7,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 7,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 20,
+      &quot;name&quot;: &quot;IN-BALANCE&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 7,
+      &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+      &quot;pic&quot;: &quot;9(5)V99&quot;,
+      &quot;scale&quot;: 2,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 5,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 5,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 21,
+      &quot;name&quot;: &quot;IN-RATE&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 14,
+      &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+      &quot;pic&quot;: &quot;9V9(4)&quot;,
+      &quot;scale&quot;: 4,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 8,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 8,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 22,
+      &quot;name&quot;: &quot;IN-DATE&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 19,
+      &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+      &quot;pic&quot;: &quot;9(8)&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 0,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 12,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 23,
+      &quot;name&quot;: &quot;IN-NAME&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 27,
+      &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+      &quot;pic&quot;: &quot;X(12)&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 6,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 6,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 26,
+      &quot;name&quot;: &quot;OUT-ID&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 39,
+      &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+      &quot;pic&quot;: &quot;9(6)&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 0,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 8,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 27,
+      &quot;name&quot;: &quot;OUT-NAME&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 45,
+      &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+      &quot;pic&quot;: &quot;X(8)&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 0,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 1,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 28,
+      &quot;name&quot;: &quot;OUT-STATUS&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 53,
+      &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+      &quot;pic&quot;: &quot;X&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 5,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 7,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 29,
+      &quot;name&quot;: &quot;OUT-INTEREST&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 54,
+      &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+      &quot;pic&quot;: &quot;+999.99&quot;,
+      &quot;scale&quot;: 2,
+      &quot;signed&quot;: true,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 7,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 9,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 30,
+      &quot;name&quot;: &quot;OUT-BALANCE&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 61,
+      &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+      &quot;pic&quot;: &quot;+99999.99&quot;,
+      &quot;scale&quot;: 2,
+      &quot;signed&quot;: true,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 5,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 5,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 31,
+      &quot;name&quot;: &quot;OUT-UNSIGNED&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 70,
+      &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+      &quot;pic&quot;: &quot;9(3)V99&quot;,
+      &quot;scale&quot;: 2,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 8,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 8,
+      &quot;level&quot;: 5,
+      &quot;line&quot;: 32,
+      &quot;name&quot;: &quot;OUT-NEXT-DATE&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 75,
+      &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+      &quot;pic&quot;: &quot;9(8)&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 0,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 2,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 34,
+      &quot;name&quot;: &quot;INPUT-STATUS&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 83,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;XX&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 0,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 2,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 35,
+      &quot;name&quot;: &quot;OUTPUT-STATUS&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 85,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;XX&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 0,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 1,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 36,
+      &quot;name&quot;: &quot;EOF-FLAG&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 87,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;X&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;digits&quot;: 7,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 4,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 37,
+      &quot;name&quot;: &quot;BALANCE-AMOUNT&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 88,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;S9(5)V99&quot;,
+      &quot;scale&quot;: 2,
+      &quot;signed&quot;: true,
+      &quot;usage&quot;: &quot;COMP-3&quot;
+    },
+    {
+      &quot;digits&quot;: 5,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 3,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 38,
+      &quot;name&quot;: &quot;INTEREST-AMOUNT&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 92,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;S9(3)V99&quot;,
+      &quot;scale&quot;: 2,
+      &quot;signed&quot;: true,
+      &quot;usage&quot;: &quot;COMP-3&quot;
+    },
+    {
+      &quot;digits&quot;: 7,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 4,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 39,
+      &quot;name&quot;: &quot;NEW-BALANCE&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 95,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;S9(5)V99&quot;,
+      &quot;scale&quot;: 2,
+      &quot;signed&quot;: true,
+      &quot;usage&quot;: &quot;COMP-3&quot;
+    },
+    {
+      &quot;digits&quot;: 5,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 5,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 40,
+      &quot;name&quot;: &quot;UNSIGNED-INTEREST&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 99,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;9(3)V99&quot;,
+      &quot;scale&quot;: 2,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    }
+  ],
+  &quot;data_tree&quot;: [
+    {
+      &quot;children&quot;: [
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 6,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 6,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 18,
+          &quot;name&quot;: &quot;IN-ID&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 0,
+          &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9(6)&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 0,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 1,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 19,
+          &quot;name&quot;: &quot;IN-SIGN&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 6,
+          &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+          &quot;pic&quot;: &quot;X&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 7,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 7,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 20,
+          &quot;name&quot;: &quot;IN-BALANCE&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 7,
+          &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9(5)V99&quot;,
+          &quot;scale&quot;: 2,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 5,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 5,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 21,
+          &quot;name&quot;: &quot;IN-RATE&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 14,
+          &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9V9(4)&quot;,
+          &quot;scale&quot;: 4,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 8,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 8,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 22,
+          &quot;name&quot;: &quot;IN-DATE&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 19,
+          &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9(8)&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 0,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 12,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 23,
+          &quot;name&quot;: &quot;IN-NAME&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 27,
+          &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+          &quot;pic&quot;: &quot;X(12)&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        }
+      ],
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 39,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 17,
+      &quot;name&quot;: &quot;ACCOUNT-RECORD&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 0,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: null,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;children&quot;: [
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 6,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 6,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 26,
+          &quot;name&quot;: &quot;OUT-ID&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 39,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9(6)&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 0,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 8,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 27,
+          &quot;name&quot;: &quot;OUT-NAME&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 45,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;X(8)&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 0,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 1,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 28,
+          &quot;name&quot;: &quot;OUT-STATUS&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 53,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;X&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 5,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 7,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 29,
+          &quot;name&quot;: &quot;OUT-INTEREST&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 54,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;+999.99&quot;,
+          &quot;scale&quot;: 2,
+          &quot;signed&quot;: true,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 7,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 9,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 30,
+          &quot;name&quot;: &quot;OUT-BALANCE&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 61,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;+99999.99&quot;,
+          &quot;scale&quot;: 2,
+          &quot;signed&quot;: true,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 5,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 5,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 31,
+          &quot;name&quot;: &quot;OUT-UNSIGNED&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 70,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9(3)V99&quot;,
+          &quot;scale&quot;: 2,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;children&quot;: [],
+          &quot;digits&quot;: 8,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 8,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 32,
+          &quot;name&quot;: &quot;OUT-NEXT-DATE&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 75,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9(8)&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        }
+      ],
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 44,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 25,
+      &quot;name&quot;: &quot;STATEMENT-RECORD&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 39,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: null,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;children&quot;: [],
+      &quot;digits&quot;: 0,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 2,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 34,
+      &quot;name&quot;: &quot;INPUT-STATUS&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 83,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;XX&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;children&quot;: [],
+      &quot;digits&quot;: 0,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 2,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 35,
+      &quot;name&quot;: &quot;OUTPUT-STATUS&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 85,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;XX&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;children&quot;: [],
+      &quot;digits&quot;: 0,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 1,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 36,
+      &quot;name&quot;: &quot;EOF-FLAG&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 87,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;X&quot;,
+      &quot;scale&quot;: 0,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    },
+    {
+      &quot;children&quot;: [],
+      &quot;digits&quot;: 7,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 4,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 37,
+      &quot;name&quot;: &quot;BALANCE-AMOUNT&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 88,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;S9(5)V99&quot;,
+      &quot;scale&quot;: 2,
+      &quot;signed&quot;: true,
+      &quot;usage&quot;: &quot;COMP-3&quot;
+    },
+    {
+      &quot;children&quot;: [],
+      &quot;digits&quot;: 5,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 3,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 38,
+      &quot;name&quot;: &quot;INTEREST-AMOUNT&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 92,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;S9(3)V99&quot;,
+      &quot;scale&quot;: 2,
+      &quot;signed&quot;: true,
+      &quot;usage&quot;: &quot;COMP-3&quot;
+    },
+    {
+      &quot;children&quot;: [],
+      &quot;digits&quot;: 7,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 4,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 39,
+      &quot;name&quot;: &quot;NEW-BALANCE&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 95,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;S9(5)V99&quot;,
+      &quot;scale&quot;: 2,
+      &quot;signed&quot;: true,
+      &quot;usage&quot;: &quot;COMP-3&quot;
+    },
+    {
+      &quot;children&quot;: [],
+      &quot;digits&quot;: 5,
+      &quot;dimensions&quot;: [],
+      &quot;length&quot;: 5,
+      &quot;level&quot;: 1,
+      &quot;line&quot;: 40,
+      &quot;name&quot;: &quot;UNSIGNED-INTEREST&quot;,
+      &quot;occurs&quot;: 1,
+      &quot;offset&quot;: 99,
+      &quot;parent&quot;: null,
+      &quot;pic&quot;: &quot;9(3)V99&quot;,
+      &quot;scale&quot;: 2,
+      &quot;signed&quot;: false,
+      &quot;usage&quot;: &quot;DISPLAY&quot;
+    }
+  ],
+  &quot;expanded_source&quot;: &quot;      * SPDX-License-Identifier: MIT\n      * Self-written TwinRun reference batch, not an imported benchmark.\n       IDENTIFICATION DIVISION.\n       PROGRAM-ID. INTEREST-BATCH.\n       ENVIRONMENT DIVISION.\n       INPUT-OUTPUT SECTION.\n       FILE-CONTROL.\n           SELECT ACCOUNTS ASSIGN TO \&quot;input.dat\&quot;\n               ORGANIZATION IS LINE SEQUENTIAL\n               FILE STATUS IS INPUT-STATUS.\n           SELECT STATEMENTS ASSIGN TO \&quot;output.dat\&quot;\n               ORGANIZATION IS LINE SEQUENTIAL\n               FILE STATUS IS OUTPUT-STATUS.\n       DATA DIVISION.\n       FILE SECTION.\n       FD ACCOUNTS.\n       01 ACCOUNT-RECORD.\n          05 IN-ID PIC 9(6).\n          05 IN-SIGN PIC X.\n          05 IN-BALANCE PIC 9(5)V99.\n          05 IN-RATE PIC 9V9(4).\n          05 IN-DATE PIC 9(8).\n          05 IN-NAME PIC X(12).\n       FD STATEMENTS.\n       01 STATEMENT-RECORD.\n          05 OUT-ID PIC 9(6).\n          05 OUT-NAME PIC X(8).\n          05 OUT-STATUS PIC X.\n          05 OUT-INTEREST PIC +999.99.\n          05 OUT-BALANCE PIC +99999.99.\n          05 OUT-UNSIGNED PIC 9(3)V99.\n          05 OUT-NEXT-DATE PIC 9(8).\n       WORKING-STORAGE SECTION.\n       01 INPUT-STATUS PIC XX.\n       01 OUTPUT-STATUS PIC XX.\n       01 EOF-FLAG PIC X VALUE \&quot;N\&quot;.\n       01 BALANCE-AMOUNT PIC S9(5)V99 COMP-3.\n       01 INTEREST-AMOUNT PIC S9(3)V99 COMP-3.\n       01 NEW-BALANCE PIC S9(5)V99 COMP-3.\n       01 UNSIGNED-INTEREST PIC 9(3)V99.\n       PROCEDURE DIVISION.\n       MAIN.\n           PERFORM OPEN-FILES\n           PERFORM READ-ACCOUNT\n           PERFORM UNTIL EOF-FLAG = \&quot;Y\&quot;\n               PERFORM CALCULATE-STATEMENT\n               PERFORM WRITE-STATEMENT\n               PERFORM READ-ACCOUNT\n           END-PERFORM\n           CLOSE ACCOUNTS STATEMENTS\n           STOP RUN.\n       OPEN-FILES.\n           OPEN INPUT ACCOUNTS\n           IF INPUT-STATUS NOT = \&quot;00\&quot;\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF\n           OPEN OUTPUT STATEMENTS\n           IF OUTPUT-STATUS NOT = \&quot;00\&quot;\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.\n       READ-ACCOUNT.\n           READ ACCOUNTS\n               AT END MOVE \&quot;Y\&quot; TO EOF-FLAG\n           END-READ\n           IF INPUT-STATUS NOT = \&quot;00\&quot; AND NOT = \&quot;10\&quot;\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.\n       CALCULATE-STATEMENT.\n           INITIALIZE STATEMENT-RECORD\n           MOVE IN-ID TO OUT-ID\n           MOVE IN-NAME TO OUT-NAME\n           MOVE \&quot;A\&quot; TO OUT-STATUS\n           MOVE IN-BALANCE TO BALANCE-AMOUNT\n           IF IN-SIGN = \&quot;-\&quot;\n               COMPUTE BALANCE-AMOUNT = 0 - BALANCE-AMOUNT\n           END-IF\n           MOVE ZERO TO INTEREST-AMOUNT\n           COMPUTE INTEREST-AMOUNT ROUNDED =\n               BALANCE-AMOUNT * IN-RATE\n               ON SIZE ERROR MOVE \&quot;O\&quot; TO OUT-STATUS\n           END-COMPUTE\n           MOVE BALANCE-AMOUNT TO NEW-BALANCE\n           COMPUTE NEW-BALANCE = BALANCE-AMOUNT + INTEREST-AMOUNT\n               ON SIZE ERROR MOVE \&quot;B\&quot; TO OUT-STATUS\n           END-COMPUTE\n           MOVE INTEREST-AMOUNT TO UNSIGNED-INTEREST\n           MOVE INTEREST-AMOUNT TO OUT-INTEREST\n           MOVE NEW-BALANCE TO OUT-BALANCE\n           MOVE UNSIGNED-INTEREST TO OUT-UNSIGNED\n           PERFORM ADVANCE-LEGACY-DATE.\n       ADVANCE-LEGACY-DATE.\n      * This legacy rule increments a number, NOT a calendar date.\n      * Preserve its December 32 / February 30 behavior in translation.\n           COMPUTE OUT-NEXT-DATE = IN-DATE + 1\n           IF IN-DATE &lt; 19000101 OR IN-DATE &gt; 20991231\n               MOVE \&quot;D\&quot; TO OUT-STATUS\n           END-IF.\n       WRITE-STATEMENT.\n           WRITE STATEMENT-RECORD\n           IF OUTPUT-STATUS NOT = \&quot;00\&quot;\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.\n&quot;,
+  &quot;fallthrough&quot;: [
+    {
+      &quot;from&quot;: &quot;OPEN-FILES&quot;,
+      &quot;line&quot;: 62,
+      &quot;to&quot;: &quot;READ-ACCOUNT&quot;
+    },
+    {
+      &quot;from&quot;: &quot;READ-ACCOUNT&quot;,
+      &quot;line&quot;: 70,
+      &quot;to&quot;: &quot;CALCULATE-STATEMENT&quot;
+    },
+    {
+      &quot;from&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;line&quot;: 93,
+      &quot;to&quot;: &quot;ADVANCE-LEGACY-DATE&quot;
+    },
+    {
+      &quot;from&quot;: &quot;ADVANCE-LEGACY-DATE&quot;,
+      &quot;line&quot;: 100,
+      &quot;to&quot;: &quot;WRITE-STATEMENT&quot;
+    }
+  ],
+  &quot;files&quot;: [
+    {
+      &quot;assign&quot;: &quot;\&quot;input.dat\&quot;&quot;,
+      &quot;layout&quot;: [
+        {
+          &quot;digits&quot;: 6,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 6,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 18,
+          &quot;name&quot;: &quot;IN-ID&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 0,
+          &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9(6)&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;digits&quot;: 0,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 1,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 19,
+          &quot;name&quot;: &quot;IN-SIGN&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 6,
+          &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+          &quot;pic&quot;: &quot;X&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;digits&quot;: 7,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 7,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 20,
+          &quot;name&quot;: &quot;IN-BALANCE&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 7,
+          &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9(5)V99&quot;,
+          &quot;scale&quot;: 2,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;digits&quot;: 5,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 5,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 21,
+          &quot;name&quot;: &quot;IN-RATE&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 14,
+          &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9V9(4)&quot;,
+          &quot;scale&quot;: 4,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;digits&quot;: 8,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 8,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 22,
+          &quot;name&quot;: &quot;IN-DATE&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 19,
+          &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9(8)&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;digits&quot;: 0,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 12,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 23,
+          &quot;name&quot;: &quot;IN-NAME&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 27,
+          &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+          &quot;pic&quot;: &quot;X(12)&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        }
+      ],
+      &quot;line&quot;: 8,
+      &quot;modes&quot;: [
+        &quot;INPUT&quot;
+      ],
+      &quot;name&quot;: &quot;ACCOUNTS&quot;,
+      &quot;organization&quot;: &quot;LINE SEQUENTIAL&quot;,
+      &quot;record&quot;: &quot;ACCOUNT-RECORD&quot;,
+      &quot;record_length&quot;: 39,
+      &quot;status&quot;: &quot;INPUT-STATUS&quot;
+    },
+    {
+      &quot;assign&quot;: &quot;\&quot;output.dat\&quot;&quot;,
+      &quot;layout&quot;: [
+        {
+          &quot;digits&quot;: 6,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 6,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 26,
+          &quot;name&quot;: &quot;OUT-ID&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 0,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9(6)&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;digits&quot;: 0,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 8,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 27,
+          &quot;name&quot;: &quot;OUT-NAME&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 6,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;X(8)&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;digits&quot;: 0,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 1,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 28,
+          &quot;name&quot;: &quot;OUT-STATUS&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 14,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;X&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;digits&quot;: 5,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 7,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 29,
+          &quot;name&quot;: &quot;OUT-INTEREST&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 15,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;+999.99&quot;,
+          &quot;scale&quot;: 2,
+          &quot;signed&quot;: true,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;digits&quot;: 7,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 9,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 30,
+          &quot;name&quot;: &quot;OUT-BALANCE&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 22,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;+99999.99&quot;,
+          &quot;scale&quot;: 2,
+          &quot;signed&quot;: true,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;digits&quot;: 5,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 5,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 31,
+          &quot;name&quot;: &quot;OUT-UNSIGNED&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 31,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9(3)V99&quot;,
+          &quot;scale&quot;: 2,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        },
+        {
+          &quot;digits&quot;: 8,
+          &quot;dimensions&quot;: [],
+          &quot;length&quot;: 8,
+          &quot;level&quot;: 5,
+          &quot;line&quot;: 32,
+          &quot;name&quot;: &quot;OUT-NEXT-DATE&quot;,
+          &quot;occurs&quot;: 1,
+          &quot;offset&quot;: 36,
+          &quot;parent&quot;: &quot;STATEMENT-RECORD&quot;,
+          &quot;pic&quot;: &quot;9(8)&quot;,
+          &quot;scale&quot;: 0,
+          &quot;signed&quot;: false,
+          &quot;usage&quot;: &quot;DISPLAY&quot;
+        }
+      ],
+      &quot;line&quot;: 11,
+      &quot;modes&quot;: [
+        &quot;OUTPUT&quot;
+      ],
+      &quot;name&quot;: &quot;STATEMENTS&quot;,
+      &quot;organization&quot;: &quot;LINE SEQUENTIAL&quot;,
+      &quot;record&quot;: &quot;STATEMENT-RECORD&quot;,
+      &quot;record_length&quot;: 44,
+      &quot;status&quot;: &quot;OUTPUT-STATUS&quot;
+    }
+  ],
+  &quot;hazards&quot;: [
+    {
+      &quot;class&quot;: &quot;FILE_STATUS&quot;,
+      &quot;id&quot;: &quot;H0001&quot;,
+      &quot;kind&quot;: &quot;FILE_STATUS&quot;,
+      &quot;line&quot;: 10,
+      &quot;line_end&quot;: 10,
+      &quot;line_start&quot;: 10,
+      &quot;paragraph&quot;: null,
+      &quot;reason&quot;: &quot;Sequential file status must be checked.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;FILE_STATUS&quot;,
+      &quot;id&quot;: &quot;H0002&quot;,
+      &quot;kind&quot;: &quot;FILE_STATUS&quot;,
+      &quot;line&quot;: 13,
+      &quot;line_end&quot;: 13,
+      &quot;line_start&quot;: 13,
+      &quot;paragraph&quot;: null,
+      &quot;reason&quot;: &quot;Sequential file status must be checked.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;DATE&quot;,
+      &quot;id&quot;: &quot;H0003&quot;,
+      &quot;kind&quot;: &quot;DATE&quot;,
+      &quot;line&quot;: 22,
+      &quot;line_end&quot;: 22,
+      &quot;line_start&quot;: 22,
+      &quot;paragraph&quot;: null,
+      &quot;reason&quot;: &quot;Date-like field requires calendar and format checks.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0004&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 29,
+      &quot;line_end&quot;: 29,
+      &quot;line_start&quot;: 29,
+      &quot;paragraph&quot;: null,
+      &quot;reason&quot;: &quot;Signed field requires sign-preserving assignment.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0005&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 30,
+      &quot;line_end&quot;: 30,
+      &quot;line_start&quot;: 30,
+      &quot;paragraph&quot;: null,
+      &quot;reason&quot;: &quot;Signed field requires sign-preserving assignment.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;DATE&quot;,
+      &quot;id&quot;: &quot;H0006&quot;,
+      &quot;kind&quot;: &quot;DATE&quot;,
+      &quot;line&quot;: 32,
+      &quot;line_end&quot;: 32,
+      &quot;line_start&quot;: 32,
+      &quot;paragraph&quot;: null,
+      &quot;reason&quot;: &quot;Date-like field requires calendar and format checks.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0007&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 37,
+      &quot;line_end&quot;: 37,
+      &quot;line_start&quot;: 37,
+      &quot;paragraph&quot;: null,
+      &quot;reason&quot;: &quot;Signed field requires sign-preserving assignment.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;PACKED&quot;,
+      &quot;id&quot;: &quot;H0008&quot;,
+      &quot;kind&quot;: &quot;PACKED&quot;,
+      &quot;line&quot;: 37,
+      &quot;line_end&quot;: 37,
+      &quot;line_start&quot;: 37,
+      &quot;paragraph&quot;: null,
+      &quot;reason&quot;: &quot;Packed decimal digits and sign nibble require a codec.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0009&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 38,
+      &quot;line_end&quot;: 38,
+      &quot;line_start&quot;: 38,
+      &quot;paragraph&quot;: null,
+      &quot;reason&quot;: &quot;Signed field requires sign-preserving assignment.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;PACKED&quot;,
+      &quot;id&quot;: &quot;H0010&quot;,
+      &quot;kind&quot;: &quot;PACKED&quot;,
+      &quot;line&quot;: 38,
+      &quot;line_end&quot;: 38,
+      &quot;line_start&quot;: 38,
+      &quot;paragraph&quot;: null,
+      &quot;reason&quot;: &quot;Packed decimal digits and sign nibble require a codec.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0011&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 39,
+      &quot;line_end&quot;: 39,
+      &quot;line_start&quot;: 39,
+      &quot;paragraph&quot;: null,
+      &quot;reason&quot;: &quot;Signed field requires sign-preserving assignment.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;PACKED&quot;,
+      &quot;id&quot;: &quot;H0012&quot;,
+      &quot;kind&quot;: &quot;PACKED&quot;,
+      &quot;line&quot;: 39,
+      &quot;line_end&quot;: 39,
+      &quot;line_start&quot;: 39,
+      &quot;paragraph&quot;: null,
+      &quot;reason&quot;: &quot;Packed decimal digits and sign nibble require a codec.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;FILE_STATUS&quot;,
+      &quot;id&quot;: &quot;H0013&quot;,
+      &quot;kind&quot;: &quot;FILE_STATUS&quot;,
+      &quot;line&quot;: 50,
+      &quot;line_end&quot;: 50,
+      &quot;line_start&quot;: 50,
+      &quot;paragraph&quot;: &quot;MAIN&quot;,
+      &quot;reason&quot;: &quot;Sequential I/O status and end-of-file/error paths require checks.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;FILE_STATUS&quot;,
+      &quot;id&quot;: &quot;H0014&quot;,
+      &quot;kind&quot;: &quot;FILE_STATUS&quot;,
+      &quot;line&quot;: 53,
+      &quot;line_end&quot;: 53,
+      &quot;line_start&quot;: 53,
+      &quot;paragraph&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reason&quot;: &quot;Sequential I/O status and end-of-file/error paths require checks.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;FILE_STATUS&quot;,
+      &quot;id&quot;: &quot;H0015&quot;,
+      &quot;kind&quot;: &quot;FILE_STATUS&quot;,
+      &quot;line&quot;: 58,
+      &quot;line_end&quot;: 58,
+      &quot;line_start&quot;: 58,
+      &quot;paragraph&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reason&quot;: &quot;Sequential I/O status and end-of-file/error paths require checks.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;FILE_STATUS&quot;,
+      &quot;id&quot;: &quot;H0016&quot;,
+      &quot;kind&quot;: &quot;FILE_STATUS&quot;,
+      &quot;line&quot;: 64,
+      &quot;line_end&quot;: 64,
+      &quot;line_start&quot;: 64,
+      &quot;paragraph&quot;: &quot;READ-ACCOUNT&quot;,
+      &quot;reason&quot;: &quot;Sequential I/O status and end-of-file/error paths require checks.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;FILE_STATUS&quot;,
+      &quot;id&quot;: &quot;H0017&quot;,
+      &quot;kind&quot;: &quot;FILE_STATUS&quot;,
+      &quot;line&quot;: 65,
+      &quot;line_end&quot;: 65,
+      &quot;line_start&quot;: 65,
+      &quot;paragraph&quot;: &quot;READ-ACCOUNT&quot;,
+      &quot;reason&quot;: &quot;Explicit error/end-of-file branch requires parity checks.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;TRUNC&quot;,
+      &quot;id&quot;: &quot;H0018&quot;,
+      &quot;kind&quot;: &quot;TRUNC&quot;,
+      &quot;line&quot;: 74,
+      &quot;line_end&quot;: 74,
+      &quot;line_start&quot;: 74,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;MOVE IN-NAME to OUT-NAME may discard characters or digits.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;TRUNC&quot;,
+      &quot;id&quot;: &quot;H0019&quot;,
+      &quot;kind&quot;: &quot;TRUNC&quot;,
+      &quot;line&quot;: 76,
+      &quot;line_end&quot;: 76,
+      &quot;line_start&quot;: 76,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;MOVE IN-BALANCE to BALANCE-AMOUNT may discard characters or digits.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0020&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 76,
+      &quot;line_end&quot;: 76,
+      &quot;line_start&quot;: 76,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;MOVE mixes signs: IN-BALANCE to BALANCE-AMOUNT.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;PACKED&quot;,
+      &quot;id&quot;: &quot;H0021&quot;,
+      &quot;kind&quot;: &quot;PACKED&quot;,
+      &quot;line&quot;: 76,
+      &quot;line_end&quot;: 76,
+      &quot;line_start&quot;: 76,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;BALANCE-AMOUNT uses packed decimal.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIZE_ERROR&quot;,
+      &quot;id&quot;: &quot;H0022&quot;,
+      &quot;kind&quot;: &quot;SIZE_ERROR&quot;,
+      &quot;line&quot;: 78,
+      &quot;line_end&quot;: 78,
+      &quot;line_start&quot;: 78,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;Arithmetic may overflow; preserve receiver on ON SIZE ERROR.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;TRUNC&quot;,
+      &quot;id&quot;: &quot;H0023&quot;,
+      &quot;kind&quot;: &quot;TRUNC&quot;,
+      &quot;line&quot;: 78,
+      &quot;line_end&quot;: 78,
+      &quot;line_start&quot;: 78,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;Arithmetic assignment may discard high-order digits or fractional precision.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;ROUNDED&quot;,
+      &quot;id&quot;: &quot;H0024&quot;,
+      &quot;kind&quot;: &quot;ROUNDED&quot;,
+      &quot;line&quot;: 78,
+      &quot;line_end&quot;: 78,
+      &quot;line_start&quot;: 78,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;Explicit rounding or implicit decimal truncation differs from Python arithmetic.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;PACKED&quot;,
+      &quot;id&quot;: &quot;H0025&quot;,
+      &quot;kind&quot;: &quot;PACKED&quot;,
+      &quot;line&quot;: 78,
+      &quot;line_end&quot;: 78,
+      &quot;line_start&quot;: 78,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;BALANCE-AMOUNT uses packed decimal.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0026&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 78,
+      &quot;line_end&quot;: 78,
+      &quot;line_start&quot;: 78,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;BALANCE-AMOUNT is signed.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;PACKED&quot;,
+      &quot;id&quot;: &quot;H0027&quot;,
+      &quot;kind&quot;: &quot;PACKED&quot;,
+      &quot;line&quot;: 80,
+      &quot;line_end&quot;: 80,
+      &quot;line_start&quot;: 80,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;INTEREST-AMOUNT uses packed decimal.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0028&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 80,
+      &quot;line_end&quot;: 80,
+      &quot;line_start&quot;: 80,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;INTEREST-AMOUNT is signed.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIZE_ERROR&quot;,
+      &quot;id&quot;: &quot;H0029&quot;,
+      &quot;kind&quot;: &quot;SIZE_ERROR&quot;,
+      &quot;line&quot;: 81,
+      &quot;line_end&quot;: 81,
+      &quot;line_start&quot;: 81,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;Arithmetic may overflow; preserve receiver on ON SIZE ERROR.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;TRUNC&quot;,
+      &quot;id&quot;: &quot;H0030&quot;,
+      &quot;kind&quot;: &quot;TRUNC&quot;,
+      &quot;line&quot;: 81,
+      &quot;line_end&quot;: 81,
+      &quot;line_start&quot;: 81,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;Arithmetic assignment may discard high-order digits or fractional precision.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;ROUNDED&quot;,
+      &quot;id&quot;: &quot;H0031&quot;,
+      &quot;kind&quot;: &quot;ROUNDED&quot;,
+      &quot;line&quot;: 81,
+      &quot;line_end&quot;: 81,
+      &quot;line_start&quot;: 81,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;Explicit rounding or implicit decimal truncation differs from Python arithmetic.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;PACKED&quot;,
+      &quot;id&quot;: &quot;H0032&quot;,
+      &quot;kind&quot;: &quot;PACKED&quot;,
+      &quot;line&quot;: 81,
+      &quot;line_end&quot;: 81,
+      &quot;line_start&quot;: 81,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;BALANCE-AMOUNT uses packed decimal.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0033&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 81,
+      &quot;line_end&quot;: 81,
+      &quot;line_start&quot;: 81,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;BALANCE-AMOUNT is signed.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIZE_ERROR&quot;,
+      &quot;id&quot;: &quot;H0034&quot;,
+      &quot;kind&quot;: &quot;SIZE_ERROR&quot;,
+      &quot;line&quot;: 83,
+      &quot;line_end&quot;: 83,
+      &quot;line_start&quot;: 83,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;Explicit error/end-of-file branch requires parity checks.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;PACKED&quot;,
+      &quot;id&quot;: &quot;H0035&quot;,
+      &quot;kind&quot;: &quot;PACKED&quot;,
+      &quot;line&quot;: 85,
+      &quot;line_end&quot;: 85,
+      &quot;line_start&quot;: 85,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;NEW-BALANCE uses packed decimal.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0036&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 85,
+      &quot;line_end&quot;: 85,
+      &quot;line_start&quot;: 85,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;NEW-BALANCE is signed.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIZE_ERROR&quot;,
+      &quot;id&quot;: &quot;H0037&quot;,
+      &quot;kind&quot;: &quot;SIZE_ERROR&quot;,
+      &quot;line&quot;: 86,
+      &quot;line_end&quot;: 86,
+      &quot;line_start&quot;: 86,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;Arithmetic may overflow; preserve receiver on ON SIZE ERROR.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;TRUNC&quot;,
+      &quot;id&quot;: &quot;H0038&quot;,
+      &quot;kind&quot;: &quot;TRUNC&quot;,
+      &quot;line&quot;: 86,
+      &quot;line_end&quot;: 86,
+      &quot;line_start&quot;: 86,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;Arithmetic assignment may discard high-order digits or fractional precision.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;ROUNDED&quot;,
+      &quot;id&quot;: &quot;H0039&quot;,
+      &quot;kind&quot;: &quot;ROUNDED&quot;,
+      &quot;line&quot;: 86,
+      &quot;line_end&quot;: 86,
+      &quot;line_start&quot;: 86,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;Explicit rounding or implicit decimal truncation differs from Python arithmetic.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;PACKED&quot;,
+      &quot;id&quot;: &quot;H0040&quot;,
+      &quot;kind&quot;: &quot;PACKED&quot;,
+      &quot;line&quot;: 86,
+      &quot;line_end&quot;: 86,
+      &quot;line_start&quot;: 86,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;NEW-BALANCE uses packed decimal.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0041&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 86,
+      &quot;line_end&quot;: 86,
+      &quot;line_start&quot;: 86,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;NEW-BALANCE is signed.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIZE_ERROR&quot;,
+      &quot;id&quot;: &quot;H0042&quot;,
+      &quot;kind&quot;: &quot;SIZE_ERROR&quot;,
+      &quot;line&quot;: 87,
+      &quot;line_end&quot;: 87,
+      &quot;line_start&quot;: 87,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;Explicit error/end-of-file branch requires parity checks.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0043&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 89,
+      &quot;line_end&quot;: 89,
+      &quot;line_start&quot;: 89,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;MOVE mixes signs: INTEREST-AMOUNT to UNSIGNED-INTEREST.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;PACKED&quot;,
+      &quot;id&quot;: &quot;H0044&quot;,
+      &quot;kind&quot;: &quot;PACKED&quot;,
+      &quot;line&quot;: 89,
+      &quot;line_end&quot;: 89,
+      &quot;line_start&quot;: 89,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;INTEREST-AMOUNT uses packed decimal.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0045&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 90,
+      &quot;line_end&quot;: 90,
+      &quot;line_start&quot;: 90,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;OUT-INTEREST is signed.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;PACKED&quot;,
+      &quot;id&quot;: &quot;H0046&quot;,
+      &quot;kind&quot;: &quot;PACKED&quot;,
+      &quot;line&quot;: 90,
+      &quot;line_end&quot;: 90,
+      &quot;line_start&quot;: 90,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;INTEREST-AMOUNT uses packed decimal.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;PACKED&quot;,
+      &quot;id&quot;: &quot;H0047&quot;,
+      &quot;kind&quot;: &quot;PACKED&quot;,
+      &quot;line&quot;: 91,
+      &quot;line_end&quot;: 91,
+      &quot;line_start&quot;: 91,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;NEW-BALANCE uses packed decimal.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIGN&quot;,
+      &quot;id&quot;: &quot;H0048&quot;,
+      &quot;kind&quot;: &quot;SIGN&quot;,
+      &quot;line&quot;: 91,
+      &quot;line_end&quot;: 91,
+      &quot;line_start&quot;: 91,
+      &quot;paragraph&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;NEW-BALANCE is signed.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;SIZE_ERROR&quot;,
+      &quot;id&quot;: &quot;H0049&quot;,
+      &quot;kind&quot;: &quot;SIZE_ERROR&quot;,
+      &quot;line&quot;: 97,
+      &quot;line_end&quot;: 97,
+      &quot;line_start&quot;: 97,
+      &quot;paragraph&quot;: &quot;ADVANCE-LEGACY-DATE&quot;,
+      &quot;reason&quot;: &quot;Arithmetic may overflow; preserve receiver on ON SIZE ERROR.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;TRUNC&quot;,
+      &quot;id&quot;: &quot;H0050&quot;,
+      &quot;kind&quot;: &quot;TRUNC&quot;,
+      &quot;line&quot;: 97,
+      &quot;line_end&quot;: 97,
+      &quot;line_start&quot;: 97,
+      &quot;paragraph&quot;: &quot;ADVANCE-LEGACY-DATE&quot;,
+      &quot;reason&quot;: &quot;Arithmetic assignment may discard high-order digits or fractional precision.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;ROUNDED&quot;,
+      &quot;id&quot;: &quot;H0051&quot;,
+      &quot;kind&quot;: &quot;ROUNDED&quot;,
+      &quot;line&quot;: 97,
+      &quot;line_end&quot;: 97,
+      &quot;line_start&quot;: 97,
+      &quot;paragraph&quot;: &quot;ADVANCE-LEGACY-DATE&quot;,
+      &quot;reason&quot;: &quot;Explicit rounding or implicit decimal truncation differs from Python arithmetic.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;DATE&quot;,
+      &quot;id&quot;: &quot;H0052&quot;,
+      &quot;kind&quot;: &quot;DATE&quot;,
+      &quot;line&quot;: 97,
+      &quot;line_end&quot;: 97,
+      &quot;line_start&quot;: 97,
+      &quot;paragraph&quot;: &quot;ADVANCE-LEGACY-DATE&quot;,
+      &quot;reason&quot;: &quot;IN-DATE is date-like.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;DATE&quot;,
+      &quot;id&quot;: &quot;H0053&quot;,
+      &quot;kind&quot;: &quot;DATE&quot;,
+      &quot;line&quot;: 98,
+      &quot;line_end&quot;: 98,
+      &quot;line_start&quot;: 98,
+      &quot;paragraph&quot;: &quot;ADVANCE-LEGACY-DATE&quot;,
+      &quot;reason&quot;: &quot;IN-DATE is date-like.&quot;
+    },
+    {
+      &quot;class&quot;: &quot;FILE_STATUS&quot;,
+      &quot;id&quot;: &quot;H0054&quot;,
+      &quot;kind&quot;: &quot;FILE_STATUS&quot;,
+      &quot;line&quot;: 102,
+      &quot;line_end&quot;: 102,
+      &quot;line_start&quot;: 102,
+      &quot;paragraph&quot;: &quot;WRITE-STATEMENT&quot;,
+      &quot;reason&quot;: &quot;Sequential I/O status and end-of-file/error paths require checks.&quot;
+    }
+  ],
+  &quot;input_layouts&quot;: {
+    &quot;input.dat&quot;: [
+      {
+        &quot;digits&quot;: 6,
+        &quot;dimensions&quot;: [],
+        &quot;length&quot;: 6,
+        &quot;level&quot;: 5,
+        &quot;line&quot;: 18,
+        &quot;name&quot;: &quot;IN-ID&quot;,
+        &quot;occurs&quot;: 1,
+        &quot;offset&quot;: 0,
+        &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+        &quot;pic&quot;: &quot;9(6)&quot;,
+        &quot;scale&quot;: 0,
+        &quot;signed&quot;: false,
+        &quot;usage&quot;: &quot;DISPLAY&quot;
+      },
+      {
+        &quot;digits&quot;: 0,
+        &quot;dimensions&quot;: [],
+        &quot;length&quot;: 1,
+        &quot;level&quot;: 5,
+        &quot;line&quot;: 19,
+        &quot;name&quot;: &quot;IN-SIGN&quot;,
+        &quot;occurs&quot;: 1,
+        &quot;offset&quot;: 6,
+        &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+        &quot;pic&quot;: &quot;X&quot;,
+        &quot;scale&quot;: 0,
+        &quot;signed&quot;: false,
+        &quot;usage&quot;: &quot;DISPLAY&quot;
+      },
+      {
+        &quot;digits&quot;: 7,
+        &quot;dimensions&quot;: [],
+        &quot;length&quot;: 7,
+        &quot;level&quot;: 5,
+        &quot;line&quot;: 20,
+        &quot;name&quot;: &quot;IN-BALANCE&quot;,
+        &quot;occurs&quot;: 1,
+        &quot;offset&quot;: 7,
+        &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+        &quot;pic&quot;: &quot;9(5)V99&quot;,
+        &quot;scale&quot;: 2,
+        &quot;signed&quot;: false,
+        &quot;usage&quot;: &quot;DISPLAY&quot;
+      },
+      {
+        &quot;digits&quot;: 5,
+        &quot;dimensions&quot;: [],
+        &quot;length&quot;: 5,
+        &quot;level&quot;: 5,
+        &quot;line&quot;: 21,
+        &quot;name&quot;: &quot;IN-RATE&quot;,
+        &quot;occurs&quot;: 1,
+        &quot;offset&quot;: 14,
+        &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+        &quot;pic&quot;: &quot;9V9(4)&quot;,
+        &quot;scale&quot;: 4,
+        &quot;signed&quot;: false,
+        &quot;usage&quot;: &quot;DISPLAY&quot;
+      },
+      {
+        &quot;digits&quot;: 8,
+        &quot;dimensions&quot;: [],
+        &quot;length&quot;: 8,
+        &quot;level&quot;: 5,
+        &quot;line&quot;: 22,
+        &quot;name&quot;: &quot;IN-DATE&quot;,
+        &quot;occurs&quot;: 1,
+        &quot;offset&quot;: 19,
+        &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+        &quot;pic&quot;: &quot;9(8)&quot;,
+        &quot;scale&quot;: 0,
+        &quot;signed&quot;: false,
+        &quot;usage&quot;: &quot;DISPLAY&quot;
+      },
+      {
+        &quot;digits&quot;: 0,
+        &quot;dimensions&quot;: [],
+        &quot;length&quot;: 12,
+        &quot;level&quot;: 5,
+        &quot;line&quot;: 23,
+        &quot;name&quot;: &quot;IN-NAME&quot;,
+        &quot;occurs&quot;: 1,
+        &quot;offset&quot;: 27,
+        &quot;parent&quot;: &quot;ACCOUNT-RECORD&quot;,
+        &quot;pic&quot;: &quot;X(12)&quot;,
+        &quot;scale&quot;: 0,
+        &quot;signed&quot;: false,
+        &quot;usage&quot;: &quot;DISPLAY&quot;
+      }
+    ]
+  },
+  &quot;layout_complete&quot;: true,
+  &quot;paragraphs&quot;: [
+    {
+      &quot;end&quot;: 51,
+      &quot;line&quot;: 42,
+      &quot;name&quot;: &quot;MAIN&quot;,
+      &quot;reads&quot;: [
+        &quot;EOF-FLAG&quot;
+      ],
+      &quot;source&quot;: &quot;       MAIN.\n           PERFORM OPEN-FILES\n           PERFORM READ-ACCOUNT\n           PERFORM UNTIL EOF-FLAG = \&quot;Y\&quot;\n               PERFORM CALCULATE-STATEMENT\n               PERFORM WRITE-STATEMENT\n               PERFORM READ-ACCOUNT\n           END-PERFORM\n           CLOSE ACCOUNTS STATEMENTS\n           STOP RUN.\n&quot;,
+      &quot;start&quot;: 42,
+      &quot;supported&quot;: true,
+      &quot;unsupported&quot;: [],
+      &quot;writes&quot;: [
+        &quot;INPUT-STATUS&quot;,
+        &quot;OUTPUT-STATUS&quot;
+      ]
+    },
+    {
+      &quot;end&quot;: 62,
+      &quot;line&quot;: 52,
+      &quot;name&quot;: &quot;OPEN-FILES&quot;,
+      &quot;reads&quot;: [
+        &quot;INPUT-STATUS&quot;,
+        &quot;OUTPUT-STATUS&quot;
+      ],
+      &quot;source&quot;: &quot;       OPEN-FILES.\n           OPEN INPUT ACCOUNTS\n           IF INPUT-STATUS NOT = \&quot;00\&quot;\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF\n           OPEN OUTPUT STATEMENTS\n           IF OUTPUT-STATUS NOT = \&quot;00\&quot;\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.\n&quot;,
+      &quot;start&quot;: 52,
+      &quot;supported&quot;: true,
+      &quot;unsupported&quot;: [],
+      &quot;writes&quot;: [
+        &quot;INPUT-STATUS&quot;,
+        &quot;OUTPUT-STATUS&quot;,
+        &quot;RETURN-CODE&quot;
+      ]
+    },
+    {
+      &quot;end&quot;: 70,
+      &quot;line&quot;: 63,
+      &quot;name&quot;: &quot;READ-ACCOUNT&quot;,
+      &quot;reads&quot;: [
+        &quot;INPUT-STATUS&quot;
+      ],
+      &quot;source&quot;: &quot;       READ-ACCOUNT.\n           READ ACCOUNTS\n               AT END MOVE \&quot;Y\&quot; TO EOF-FLAG\n           END-READ\n           IF INPUT-STATUS NOT = \&quot;00\&quot; AND NOT = \&quot;10\&quot;\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.\n&quot;,
+      &quot;start&quot;: 63,
+      &quot;supported&quot;: true,
+      &quot;unsupported&quot;: [],
+      &quot;writes&quot;: [
+        &quot;ACCOUNT-RECORD&quot;,
+        &quot;EOF-FLAG&quot;,
+        &quot;IN-BALANCE&quot;,
+        &quot;IN-DATE&quot;,
+        &quot;IN-ID&quot;,
+        &quot;IN-NAME&quot;,
+        &quot;IN-RATE&quot;,
+        &quot;IN-SIGN&quot;,
+        &quot;INPUT-STATUS&quot;,
+        &quot;RETURN-CODE&quot;
+      ]
+    },
+    {
+      &quot;end&quot;: 93,
+      &quot;line&quot;: 71,
+      &quot;name&quot;: &quot;CALCULATE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;BALANCE-AMOUNT&quot;,
+        &quot;IN-BALANCE&quot;,
+        &quot;IN-ID&quot;,
+        &quot;IN-NAME&quot;,
+        &quot;IN-RATE&quot;,
+        &quot;IN-SIGN&quot;,
+        &quot;INTEREST-AMOUNT&quot;,
+        &quot;NEW-BALANCE&quot;,
+        &quot;UNSIGNED-INTEREST&quot;
+      ],
+      &quot;source&quot;: &quot;       CALCULATE-STATEMENT.\n           INITIALIZE STATEMENT-RECORD\n           MOVE IN-ID TO OUT-ID\n           MOVE IN-NAME TO OUT-NAME\n           MOVE \&quot;A\&quot; TO OUT-STATUS\n           MOVE IN-BALANCE TO BALANCE-AMOUNT\n           IF IN-SIGN = \&quot;-\&quot;\n               COMPUTE BALANCE-AMOUNT = 0 - BALANCE-AMOUNT\n           END-IF\n           MOVE ZERO TO INTEREST-AMOUNT\n           COMPUTE INTEREST-AMOUNT ROUNDED =\n               BALANCE-AMOUNT * IN-RATE\n               ON SIZE ERROR MOVE \&quot;O\&quot; TO OUT-STATUS\n           END-COMPUTE\n           MOVE BALANCE-AMOUNT TO NEW-BALANCE\n           COMPUTE NEW-BALANCE = BALANCE-AMOUNT + INTEREST-AMOUNT\n               ON SIZE ERROR MOVE \&quot;B\&quot; TO OUT-STATUS\n           END-COMPUTE\n           MOVE INTEREST-AMOUNT TO UNSIGNED-INTEREST\n           MOVE INTEREST-AMOUNT TO OUT-INTEREST\n           MOVE NEW-BALANCE TO OUT-BALANCE\n           MOVE UNSIGNED-INTEREST TO OUT-UNSIGNED\n           PERFORM ADVANCE-LEGACY-DATE.\n&quot;,
+      &quot;start&quot;: 71,
+      &quot;supported&quot;: true,
+      &quot;unsupported&quot;: [],
+      &quot;writes&quot;: [
+        &quot;BALANCE-AMOUNT&quot;,
+        &quot;INTEREST-AMOUNT&quot;,
+        &quot;NEW-BALANCE&quot;,
+        &quot;OUT-BALANCE&quot;,
+        &quot;OUT-ID&quot;,
+        &quot;OUT-INTEREST&quot;,
+        &quot;OUT-NAME&quot;,
+        &quot;OUT-NEXT-DATE&quot;,
+        &quot;OUT-STATUS&quot;,
+        &quot;OUT-UNSIGNED&quot;,
+        &quot;STATEMENT-RECORD&quot;,
+        &quot;UNSIGNED-INTEREST&quot;
+      ]
+    },
+    {
+      &quot;end&quot;: 100,
+      &quot;line&quot;: 94,
+      &quot;name&quot;: &quot;ADVANCE-LEGACY-DATE&quot;,
+      &quot;reads&quot;: [
+        &quot;IN-DATE&quot;
+      ],
+      &quot;source&quot;: &quot;       ADVANCE-LEGACY-DATE.\n      * This legacy rule increments a number, NOT a calendar date.\n      * Preserve its December 32 / February 30 behavior in translation.\n           COMPUTE OUT-NEXT-DATE = IN-DATE + 1\n           IF IN-DATE &lt; 19000101 OR IN-DATE &gt; 20991231\n               MOVE \&quot;D\&quot; TO OUT-STATUS\n           END-IF.\n&quot;,
+      &quot;start&quot;: 94,
+      &quot;supported&quot;: true,
+      &quot;unsupported&quot;: [],
+      &quot;writes&quot;: [
+        &quot;OUT-NEXT-DATE&quot;,
+        &quot;OUT-STATUS&quot;
+      ]
+    },
+    {
+      &quot;end&quot;: 106,
+      &quot;line&quot;: 101,
+      &quot;name&quot;: &quot;WRITE-STATEMENT&quot;,
+      &quot;reads&quot;: [
+        &quot;OUT-BALANCE&quot;,
+        &quot;OUT-ID&quot;,
+        &quot;OUT-INTEREST&quot;,
+        &quot;OUT-NAME&quot;,
+        &quot;OUT-NEXT-DATE&quot;,
+        &quot;OUT-STATUS&quot;,
+        &quot;OUT-UNSIGNED&quot;,
+        &quot;OUTPUT-STATUS&quot;,
+        &quot;STATEMENT-RECORD&quot;
+      ],
+      &quot;source&quot;: &quot;       WRITE-STATEMENT.\n           WRITE STATEMENT-RECORD\n           IF OUTPUT-STATUS NOT = \&quot;00\&quot;\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.\n&quot;,
+      &quot;start&quot;: 101,
+      &quot;supported&quot;: true,
+      &quot;unsupported&quot;: [],
+      &quot;writes&quot;: [
+        &quot;RETURN-CODE&quot;
+      ]
+    }
+  ],
+  &quot;source_map&quot;: [
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 1
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 2
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 3
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 4
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 5
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 6
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 7
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 8
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 9
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 10
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 11
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 12
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 13
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 14
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 15
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 16
+    },
+    {
+      &quot;file&quot;: &quot;account.cpy&quot;,
+      &quot;line&quot;: 1
+    },
+    {
+      &quot;file&quot;: &quot;account.cpy&quot;,
+      &quot;line&quot;: 2
+    },
+    {
+      &quot;file&quot;: &quot;account.cpy&quot;,
+      &quot;line&quot;: 3
+    },
+    {
+      &quot;file&quot;: &quot;account.cpy&quot;,
+      &quot;line&quot;: 4
+    },
+    {
+      &quot;file&quot;: &quot;account.cpy&quot;,
+      &quot;line&quot;: 5
+    },
+    {
+      &quot;file&quot;: &quot;account.cpy&quot;,
+      &quot;line&quot;: 6
+    },
+    {
+      &quot;file&quot;: &quot;account.cpy&quot;,
+      &quot;line&quot;: 7
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 18
+    },
+    {
+      &quot;file&quot;: &quot;statement.cpy&quot;,
+      &quot;line&quot;: 1
+    },
+    {
+      &quot;file&quot;: &quot;statement.cpy&quot;,
+      &quot;line&quot;: 2
+    },
+    {
+      &quot;file&quot;: &quot;statement.cpy&quot;,
+      &quot;line&quot;: 3
+    },
+    {
+      &quot;file&quot;: &quot;statement.cpy&quot;,
+      &quot;line&quot;: 4
+    },
+    {
+      &quot;file&quot;: &quot;statement.cpy&quot;,
+      &quot;line&quot;: 5
+    },
+    {
+      &quot;file&quot;: &quot;statement.cpy&quot;,
+      &quot;line&quot;: 6
+    },
+    {
+      &quot;file&quot;: &quot;statement.cpy&quot;,
+      &quot;line&quot;: 7
+    },
+    {
+      &quot;file&quot;: &quot;statement.cpy&quot;,
+      &quot;line&quot;: 8
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 20
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 21
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 22
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 23
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 24
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 25
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 26
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 27
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 28
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 29
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 30
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 31
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 32
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 33
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 34
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 35
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 36
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 37
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 38
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 39
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 40
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 41
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 42
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 43
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 44
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 45
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 46
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 47
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 48
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 49
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 50
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 51
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 52
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 53
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 54
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 55
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 56
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 57
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 58
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 59
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 60
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 61
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 62
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 63
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 64
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 65
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 66
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 67
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 68
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 69
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 70
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 71
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 72
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 73
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 74
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 75
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 76
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 77
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 78
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 79
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 80
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 81
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 82
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 83
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 84
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 85
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 86
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 87
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 88
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 89
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 90
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 91
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 92
+    },
+    {
+      &quot;file&quot;: &quot;&lt;source&gt;&quot;,
+      &quot;line&quot;: 93
+    }
+  ],
+  &quot;unsupported&quot;: []
+}</pre><h2>All ledger events (including retries and failures)</h2><pre>[
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 1,
+    &quot;stage&quot;: &quot;analyze&quot;,
+    &quot;status&quot;: &quot;started&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:05.695177+00:00&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 2,
+    &quot;stage&quot;: &quot;analyze&quot;,
+    &quot;status&quot;: &quot;ok&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:05.699294+00:00&quot;,
+    &quot;unit&quot;: &quot;program.cbl&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 3,
+    &quot;stage&quot;: &quot;translate&quot;,
+    &quot;status&quot;: &quot;started&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:05.699424+00:00&quot;
+  },
+  {
+    &quot;attempt&quot;: 0,
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;cost_usd&quot;: 0,
+    &quot;input_tokens&quot;: 0,
+    &quot;latency_ms&quot;: 0,
+    &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;output_tokens&quot;: 0,
+    &quot;prerecorded&quot;: false,
+    &quot;prompt_hash&quot;: &quot;28791b91c8cb8f7284d9739843f24d9c6d7e85b243f210efac1378986e7559cf&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 4,
+    &quot;stage&quot;: &quot;translate&quot;,
+    &quot;status&quot;: &quot;cached&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:05.699715+00:00&quot;,
+    &quot;unit&quot;: &quot;OPEN-FILES&quot;
+  },
+  {
+    &quot;attempt&quot;: 0,
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;cost_usd&quot;: 0,
+    &quot;input_tokens&quot;: 0,
+    &quot;latency_ms&quot;: 0,
+    &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;output_tokens&quot;: 0,
+    &quot;prerecorded&quot;: false,
+    &quot;prompt_hash&quot;: &quot;7d3a3f35f76d3457212a3ff4ebf294d1600700eb104e0ba09a656c49780d6769&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 5,
+    &quot;stage&quot;: &quot;translate&quot;,
+    &quot;status&quot;: &quot;cached&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:05.700573+00:00&quot;,
+    &quot;unit&quot;: &quot;READ-ACCOUNT&quot;
+  },
+  {
+    &quot;attempt&quot;: 0,
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;cost_usd&quot;: 0,
+    &quot;input_tokens&quot;: 0,
+    &quot;latency_ms&quot;: 0,
+    &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;output_tokens&quot;: 0,
+    &quot;prerecorded&quot;: false,
+    &quot;prompt_hash&quot;: &quot;f629c92993c533fd46e621fd11d304c1a890433de84d8636ef45b0d3ea1c7035&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 6,
+    &quot;stage&quot;: &quot;translate&quot;,
+    &quot;status&quot;: &quot;cached&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:05.701630+00:00&quot;,
+    &quot;unit&quot;: &quot;ADVANCE-LEGACY-DATE&quot;
+  },
+  {
+    &quot;attempt&quot;: 0,
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;cost_usd&quot;: 0,
+    &quot;input_tokens&quot;: 0,
+    &quot;latency_ms&quot;: 0,
+    &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;output_tokens&quot;: 0,
+    &quot;prerecorded&quot;: false,
+    &quot;prompt_hash&quot;: &quot;8337745c577e77a1966a80452469b1aea14fec92c75263046cd35c5ee38032a0&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 7,
+    &quot;stage&quot;: &quot;translate&quot;,
+    &quot;status&quot;: &quot;cached&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:05.702224+00:00&quot;,
+    &quot;unit&quot;: &quot;CALCULATE-STATEMENT&quot;
+  },
+  {
+    &quot;attempt&quot;: 0,
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;cost_usd&quot;: 0,
+    &quot;input_tokens&quot;: 0,
+    &quot;latency_ms&quot;: 0,
+    &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;output_tokens&quot;: 0,
+    &quot;prerecorded&quot;: false,
+    &quot;prompt_hash&quot;: &quot;f6b020dc4ba65da96f423f42f17dab0226b94fe7a105860c79ae679ba7a00546&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 8,
+    &quot;stage&quot;: &quot;translate&quot;,
+    &quot;status&quot;: &quot;cached&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:05.703864+00:00&quot;,
+    &quot;unit&quot;: &quot;WRITE-STATEMENT&quot;
+  },
+  {
+    &quot;attempt&quot;: 0,
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;cost_usd&quot;: 0,
+    &quot;input_tokens&quot;: 0,
+    &quot;latency_ms&quot;: 0,
+    &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;output_tokens&quot;: 0,
+    &quot;prerecorded&quot;: false,
+    &quot;prompt_hash&quot;: &quot;09a03ffaa4babdc7240f34f81e4ebf987a2452f8fce163ba74f174c6e95baf4c&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 9,
+    &quot;stage&quot;: &quot;translate&quot;,
+    &quot;status&quot;: &quot;cached&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:05.704849+00:00&quot;,
+    &quot;unit&quot;: &quot;MAIN&quot;
+  },
+  {
+    &quot;attempt&quot;: 0,
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;cost_usd&quot;: 0,
+    &quot;input_tokens&quot;: 0,
+    &quot;latency_ms&quot;: 0,
+    &quot;model_id&quot;: &quot;gemini-3.5-flash&quot;,
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;output_tokens&quot;: 0,
+    &quot;prerecorded&quot;: false,
+    &quot;prompt_hash&quot;: &quot;4a480c14f72782735c7c935da0f385ee7f53e02b17c2894129f6dac4924f049b&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 10,
+    &quot;stage&quot;: &quot;translate&quot;,
+    &quot;status&quot;: &quot;cached&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:05.705579+00:00&quot;,
+    &quot;unit&quot;: &quot;bootstrap&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 11,
+    &quot;stage&quot;: &quot;translate&quot;,
+    &quot;status&quot;: &quot;ok&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:05.713312+00:00&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 12,
+    &quot;stage&quot;: &quot;diff&quot;,
+    &quot;status&quot;: &quot;started&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:05.713492+00:00&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;error&quot;: &quot;&quot;,
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 13,
+    &quot;stage&quot;: &quot;diff&quot;,
+    &quot;status&quot;: &quot;ok&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:06.655285+00:00&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 14,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;started&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:06.672442+00:00&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 15,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;killed&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:07.673311+00:00&quot;,
+    &quot;unit&quot;: &quot;calculate_statement&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 16,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;killed&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:08.658120+00:00&quot;,
+    &quot;unit&quot;: &quot;read_account&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 17,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;killed&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:09.629454+00:00&quot;,
+    &quot;unit&quot;: &quot;write_statement&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 18,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;killed&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:10.620837+00:00&quot;,
+    &quot;unit&quot;: &quot;write_statement&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 19,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;killed&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:11.583198+00:00&quot;,
+    &quot;unit&quot;: &quot;write_statement&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 20,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;killed&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:12.514519+00:00&quot;,
+    &quot;unit&quot;: &quot;read_account&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 21,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;killed&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:13.481750+00:00&quot;,
+    &quot;unit&quot;: &quot;open_files&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 22,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;killed&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:14.420003+00:00&quot;,
+    &quot;unit&quot;: &quot;write_statement&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 23,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;killed&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:15.371202+00:00&quot;,
+    &quot;unit&quot;: &quot;open_files&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 24,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;killed&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:16.392429+00:00&quot;,
+    &quot;unit&quot;: &quot;main_para&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 25,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;killed&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:17.393141+00:00&quot;,
+    &quot;unit&quot;: &quot;write_statement&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 26,
+    &quot;stage&quot;: &quot;mutate&quot;,
+    &quot;status&quot;: &quot;killed&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:18.329039+00:00&quot;,
+    &quot;unit&quot;: &quot;open_files&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 27,
+    &quot;stage&quot;: &quot;repair&quot;,
+    &quot;status&quot;: &quot;started&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:18.350144+00:00&quot;
+  },
+  {
+    &quot;config&quot;: {
+      &quot;name&quot;: &quot;twinrun&quot;,
+      &quot;settings_sha256&quot;: &quot;bf4f55100a5aaeb6dfaa14731a416904232e6ed603a5a7367063acb80d03c6d6&quot;
+    },
+    &quot;module&quot;: &quot;program.cbl&quot;,
+    &quot;run_id&quot;: &quot;b300fc3b7b5f40fa8179b50747a95a6f&quot;,
+    &quot;seq&quot;: 28,
+    &quot;stage&quot;: &quot;report&quot;,
+    &quot;status&quot;: &quot;started&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-12T00:45:18.350581+00:00&quot;
+  }
+]</pre><h2>Human decisions</h2><pre></pre></html>

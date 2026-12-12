@@ -1,0 +1,97 @@
+[
+  {
+    "python": "from decimal import Decimal\n\ndef open_files(state):\n    accounts = cobol_rt.SequentialFile(\"input.dat\", 39, mode=\"INPUT\", line_sequential=True)\n    accounts.open()\n    state[\"ACCOUNTS\"] = accounts\n    state[\"INPUT-STATUS\"] = accounts.status\n    if state[\"INPUT-STATUS\"] != \"00\":\n        state[\"RETURN-CODE\"] = Decimal(\"12\")\n        state[\"_stop\"] = True\n        return\n    statements = cobol_rt.SequentialFile(\"output.dat\", 44, mode=\"OUTPUT\", line_sequential=True)\n    statements.open()\n    state[\"STATEMENTS\"] = statements\n    state[\"OUTPUT-STATUS\"] = statements.status\n    if state[\"OUTPUT-STATUS\"] != \"00\":\n        state[\"RETURN-CODE\"] = Decimal(\"12\")\n        state[\"_stop\"] = True\n        return",
+    "source_lines": [
+      52,
+      62
+    ],
+    "assumptions": [
+      "ACCOUNTS is opened as LINE SEQUENTIAL INPUT with record length 39",
+      "STATEMENTS is opened as LINE SEQUENTIAL OUTPUT with record length 44",
+      "File handles are stored in state under file names ACCOUNTS and STATEMENTS",
+      "INPUT-STATUS and OUTPUT-STATUS are updated from SequentialFile.status after opening"
+    ],
+    "model_id": "gemini-3.5-flash",
+    "prompt_hash": "28791b91c8cb8f7284d9739843f24d9c6d7e85b243f210efac1378986e7559cf",
+    "attempt": 0,
+    "name": "OPEN-FILES"
+  },
+  {
+    "python": "from decimal import Decimal\n\ndef read_account(state):\n    accounts = state[\"ACCOUNTS\"]\n    rec_bytes = accounts.read()\n    state[\"INPUT-STATUS\"] = accounts.status\n    if state[\"INPUT-STATUS\"] == \"10\" or rec_bytes is None:\n        state[\"EOF-FLAG\"] = \"Y\"\n    else:\n        account_codec = cobol_rt.RecordCodec([\n            {\"name\": \"IN-ID\", \"pic\": \"9(6)\", \"usage\": \"DISPLAY\", \"offset\": 0, \"length\": 6},\n            {\"name\": \"IN-SIGN\", \"pic\": \"X\", \"usage\": \"DISPLAY\", \"offset\": 6, \"length\": 1},\n            {\"name\": \"IN-BALANCE\", \"pic\": \"9(5)V99\", \"usage\": \"DISPLAY\", \"offset\": 7, \"length\": 7},\n            {\"name\": \"IN-RATE\", \"pic\": \"9V9(4)\", \"usage\": \"DISPLAY\", \"offset\": 14, \"length\": 5},\n            {\"name\": \"IN-DATE\", \"pic\": \"9(8)\", \"usage\": \"DISPLAY\", \"offset\": 19, \"length\": 8},\n            {\"name\": \"IN-NAME\", \"pic\": \"X(12)\", \"usage\": \"DISPLAY\", \"offset\": 27, \"length\": 12}\n        ])\n        decoded = account_codec.decode(rec_bytes)\n        for key, val in decoded.items():\n            state[key] = val\n    if state[\"INPUT-STATUS\"] != \"00\" and state[\"INPUT-STATUS\"] != \"10\":\n        state[\"RETURN-CODE\"] = Decimal(\"12\")\n        state[\"_stop\"] = True\n        return",
+    "source_lines": [
+      63,
+      70
+    ],
+    "assumptions": [
+      "ACCOUNTS file object stored in state['ACCOUNTS'] is a SequentialFile instance.",
+      "RecordCodec is used to decode raw bytes read from line sequential input into record fields.",
+      "EOF-FLAG is updated to 'Y' when AT END condition occurs (file status '10' or read returned None)."
+    ],
+    "model_id": "gemini-3.5-flash",
+    "prompt_hash": "7d3a3f35f76d3457212a3ff4ebf294d1600700eb104e0ba09a656c49780d6769",
+    "attempt": 0,
+    "name": "READ-ACCOUNT"
+  },
+  {
+    "python": "from decimal import Decimal\n\ndef advance_legacy_date(state):\n    state[\"OUT-NEXT-DATE\"] = cobol_rt.compute(cobol_rt.add(state[\"IN-DATE\"], Decimal(\"1\")), \"9(8)\")\n    if state[\"IN-DATE\"] < Decimal(\"19000101\") or state[\"IN-DATE\"] > Decimal(\"20991231\"):\n        state[\"OUT-STATUS\"] = cobol_rt.move(\"D\", \"X\")",
+    "source_lines": [
+      94,
+      100
+    ],
+    "assumptions": [
+      "IN-DATE is stored in state as a Decimal value from DISPLAY PIC 9(8).",
+      "OUT-NEXT-DATE is a DISPLAY PIC 9(8) numeric field receiving a Decimal.",
+      "OUT-STATUS is a DISPLAY PIC X field receiving a character string."
+    ],
+    "model_id": "gemini-3.5-flash",
+    "prompt_hash": "f629c92993c533fd46e621fd11d304c1a890433de84d8636ef45b0d3ea1c7035",
+    "attempt": 0,
+    "name": "ADVANCE-LEGACY-DATE"
+  },
+  {
+    "python": "from decimal import Decimal\n\ndef calculate_statement(state):\n    state[\"OUT-ID\"] = cobol_rt.move(Decimal(\"0\"), \"9(6)\")\n    state[\"OUT-NAME\"] = cobol_rt.move(\"\", \"X(8)\")\n    state[\"OUT-STATUS\"] = cobol_rt.move(\"\", \"X\")\n    state[\"OUT-INTEREST\"] = cobol_rt.move(Decimal(\"0\"), \"+999.99\")\n    state[\"OUT-BALANCE\"] = cobol_rt.move(Decimal(\"0\"), \"+99999.99\")\n    state[\"OUT-UNSIGNED\"] = cobol_rt.move(Decimal(\"0\"), \"9(3)V99\")\n    state[\"OUT-NEXT-DATE\"] = cobol_rt.move(Decimal(\"0\"), \"9(8)\")\n    state[\"OUT-ID\"] = cobol_rt.move(state[\"IN-ID\"], \"9(6)\")\n    state[\"OUT-NAME\"] = cobol_rt.move(state[\"IN-NAME\"], \"X(8)\")\n    state[\"OUT-STATUS\"] = cobol_rt.move(\"A\", \"X\")\n    state[\"BALANCE-AMOUNT\"] = cobol_rt.move(state[\"IN-BALANCE\"], \"S9(5)V99\")\n    if state[\"IN-SIGN\"] == \"-\":\n        state[\"BALANCE-AMOUNT\"] = cobol_rt.compute(cobol_rt.subtract(Decimal(\"0\"), state[\"BALANCE-AMOUNT\"]), \"S9(5)V99\")\n    state[\"INTEREST-AMOUNT\"] = cobol_rt.move(Decimal(\"0\"), \"S9(3)V99\")\n    def on_size_error_interest():\n        state[\"OUT-STATUS\"] = cobol_rt.move(\"O\", \"X\")\n    state[\"INTEREST-AMOUNT\"] = cobol_rt.compute(\n        cobol_rt.multiply(state[\"BALANCE-AMOUNT\"], state[\"IN-RATE\"]),\n        \"S9(3)V99\",\n        rounded=True,\n        current=state[\"INTEREST-AMOUNT\"],\n        on_size_error=on_size_error_interest\n    )\n    state[\"NEW-BALANCE\"] = cobol_rt.move(state[\"BALANCE-AMOUNT\"], \"S9(5)V99\")\n    def on_size_error_balance():\n        state[\"OUT-STATUS\"] = cobol_rt.move(\"B\", \"X\")\n    state[\"NEW-BALANCE\"] = cobol_rt.compute(\n        cobol_rt.add(state[\"BALANCE-AMOUNT\"], state[\"INTEREST-AMOUNT\"]),\n        \"S9(5)V99\",\n        current=state[\"NEW-BALANCE\"],\n        on_size_error=on_size_error_balance\n    )\n    state[\"UNSIGNED-INTEREST\"] = cobol_rt.move(state[\"INTEREST-AMOUNT\"], \"9(3)V99\")\n    state[\"OUT-INTEREST\"] = cobol_rt.move(state[\"INTEREST-AMOUNT\"], \"+999.99\")\n    state[\"OUT-BALANCE\"] = cobol_rt.move(state[\"NEW-BALANCE\"], \"+99999.99\")\n    state[\"OUT-UNSIGNED\"] = cobol_rt.move(state[\"UNSIGNED-INTEREST\"], \"9(3)V99\")\n    advance_legacy_date(state)",
+    "source_lines": [
+      71,
+      93
+    ],
+    "assumptions": [
+      "INITIALIZE STATEMENT-RECORD initializes numeric and edited numeric fields to 0 (Decimal('0')) and text fields to spaces using cobol_rt.move.",
+      "ON SIZE ERROR clauses are handled via inline callbacks passed to cobol_rt.compute.",
+      "Numeric arithmetic operations are translated strictly using cobol_rt routines without Python arithmetic operators."
+    ],
+    "model_id": "gemini-3.5-flash",
+    "prompt_hash": "8337745c577e77a1966a80452469b1aea14fec92c75263046cd35c5ee38032a0",
+    "attempt": 0,
+    "name": "CALCULATE-STATEMENT"
+  },
+  {
+    "python": "from decimal import Decimal\n\ndef write_statement(state):\n    statement_codec = cobol_rt.RecordCodec([\n        {\"name\": \"OUT-ID\", \"pic\": \"9(6)\", \"usage\": \"DISPLAY\", \"offset\": 0, \"length\": 6},\n        {\"name\": \"OUT-NAME\", \"pic\": \"X(8)\", \"usage\": \"DISPLAY\", \"offset\": 6, \"length\": 8},\n        {\"name\": \"OUT-STATUS\", \"pic\": \"X\", \"usage\": \"DISPLAY\", \"offset\": 14, \"length\": 1},\n        {\"name\": \"OUT-INTEREST\", \"pic\": \"+999.99\", \"usage\": \"DISPLAY\", \"offset\": 15, \"length\": 7},\n        {\"name\": \"OUT-BALANCE\", \"pic\": \"+99999.99\", \"usage\": \"DISPLAY\", \"offset\": 22, \"length\": 9},\n        {\"name\": \"OUT-UNSIGNED\", \"pic\": \"9(3)V99\", \"usage\": \"DISPLAY\", \"offset\": 31, \"length\": 5},\n        {\"name\": \"OUT-NEXT-DATE\", \"pic\": \"9(8)\", \"usage\": \"DISPLAY\", \"offset\": 36, \"length\": 8}\n    ])\n    statements = state[\"STATEMENTS\"]\n    rec_bytes = statement_codec.encode(state)\n    statements.write(rec_bytes)\n    state[\"OUTPUT-STATUS\"] = statements.status\n    if state[\"OUTPUT-STATUS\"] != \"00\":\n        state[\"RETURN-CODE\"] = Decimal(\"12\")\n        state[\"_stop\"] = True\n        return",
+    "source_lines": [
+      101,
+      106
+    ],
+    "assumptions": [
+      "state['STATEMENTS'] contains an opened SequentialFile object for the STATEMENTS file.",
+      "Record offsets for STATEMENT-RECORD are converted to record-relative positions."
+    ],
+    "model_id": "gemini-3.5-flash",
+    "prompt_hash": "f6b020dc4ba65da96f423f42f17dab0226b94fe7a105860c79ae679ba7a00546",
+    "attempt": 0,
+    "name": "WRITE-STATEMENT"
+  },
+  {
+    "python": "def main_para(state):\n    open_files(state)\n    if state.get(\"_stop\"):\n        return\n    read_account(state)\n    if state.get(\"_stop\"):\n        return\n    while state.get(\"EOF-FLAG\") != \"Y\":\n        calculate_statement(state)\n        if state.get(\"_stop\"):\n            return\n        write_statement(state)\n        if state.get(\"_stop\"):\n            return\n        read_account(state)\n        if state.get(\"_stop\"):\n            return\n    state[\"ACCOUNTS\"].close()\n    state[\"STATEMENTS\"].close()\n    state[\"_stop\"] = True\n    return",
+    "source_lines": [
+      42,
+      51
+    ],
+    "assumptions": [
+      "OPEN-FILES, READ-ACCOUNT, CALCULATE-STATEMENT, and WRITE-STATEMENT functions exist and accept state.",
+      "File handles ACCOUNTS and STATEMENTS are stored in state as SequentialFile objects and support close()."
+    ],
+    "model_id": "gemini-3.5-flash",
+    "prompt_hash": "09a03ffaa4babdc7240f34f81e4ebf987a2452f8fce163ba74f174c6e95baf4c",
+    "attempt": 0,
+    "name": "MAIN"
+  }
+]

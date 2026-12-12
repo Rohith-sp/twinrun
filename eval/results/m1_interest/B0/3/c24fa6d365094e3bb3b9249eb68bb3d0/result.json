@@ -1,0 +1,252 @@
+{
+  "parity": true,
+  "outputs": {
+    "stdout": {
+      "matched": 0,
+      "total": 0,
+      "differences": []
+    },
+    "output.dat": {
+      "matched": 8,
+      "total": 8,
+      "differences": []
+    }
+  },
+  "matched": 8,
+  "total": 8,
+  "oracle_status": "ok",
+  "python_status": "ok",
+  "functions": [
+    {
+      "id": "main_para",
+      "name": "MAIN",
+      "source_lines": [
+        42,
+        51
+      ],
+      "cobol": "       MAIN.\n           PERFORM OPEN-FILES\n           PERFORM READ-ACCOUNT\n           PERFORM UNTIL EOF-FLAG = \"Y\"\n               PERFORM CALCULATE-STATEMENT\n               PERFORM WRITE-STATEMENT\n               PERFORM READ-ACCOUNT\n           END-PERFORM\n           CLOSE ACCOUNTS STATEMENTS\n           STOP RUN.",
+      "python": "import sys\nfrom decimal import Decimal, ROUND_HALF_UP\n\ndef main():\n    try:\n        with open(\"input.dat\", \"r\", encoding=\"utf-8\") as f_in:\n            lines = f_in.readlines()\n    except Exception:\n        sys.exit(12)\n\n    try:\n        f_out = open(\"output.dat\", \"w\", encoding=\"utf-8\")\n    except Exception:\n        sys.exit(12)\n\n    for line in lines:\n        line = line.rstrip(\"\\r\\n\")\n        if not line:\n            continue\n        if len(line) < 39:\n            line = line.ljust(39)\n\n        in_id_str = line[0:6]\n        in_sign = line[6:7]\n        in_balance_str = line[7:14]\n        in_rate_str = line[14:19]\n        in_date_str = line[19:27]\n        in_name_str = line[27:39]\n\n        try:\n            in_id = int(in_id_str)\n        except ValueError:\n            in_id = 0\n\n        balance_val = Decimal(in_balance_str) / Decimal(100)\n        if in_sign == \"-\":\n            balance_amount = -balance_val\n        else:\n            balance_amount = balance_val\n\n        rate_val = Decimal(in_rate_str) / Decimal(10000)\n\n        try:\n            in_date = int(in_date_str)\n        except ValueError:\n            in_date = 0\n\n        out_id_str = f\"{in_id:06d}\"\n        out_name_str = in_name_str[:8].ljust(8)\n        out_status = \"A\"\n\n        interest_amount = Decimal(\"0.00\")\n        raw_interest = (balance_amount * rate_val).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n        if raw_interest > Decimal(\"999.99\") or raw_interest < Decimal(\"-999.99\"):\n            out_status = \"O\"\n        else:\n            interest_amount = raw_interest\n\n        new_balance = balance_amount\n        raw_new_balance = balance_amount + interest_amount\n        if raw_new_balance > Decimal(\"99999.99\") or raw_new_balance < Decimal(\"-99999.99\"):\n            out_status = \"B\"\n        else:\n            new_balance = raw_new_balance\n\n        unsigned_interest = abs(interest_amount)\n\n        out_interest_str = f\"{interest_amount:+07.2f}\"\n        out_balance_str = f\"{new_balance:+09.2f}\"\n        unsigned_cents = int((unsigned_interest * Decimal(100)).quantize(Decimal(\"1\")))\n        out_unsigned_str = f\"{unsigned_cents:05d}\"\n\n        next_date = in_date + 1\n        out_next_date_str = f\"{next_date:08d}\"\n\n        if in_date < 19000101 or in_date > 20991231:\n            out_status = \"D\"\n\n        rec = f\"{out_id_str}{out_name_str}{out_status}{out_interest_str}{out_balance_str}{out_unsigned_str}{out_next_date_str}\\n\"\n        try:\n            f_out.write(rec)\n        except Exception:\n            f_out.close()\n            sys.exit(12)\n\n    f_out.close()\n\nif __name__ == \"__main__\":\n    main()\n",
+      "trust": "UNTESTED",
+      "sensitive": true,
+      "branch_coverage": 0.0,
+      "parity": true,
+      "reached": false,
+      "survivors": 1,
+      "unsupported": false,
+      "records": {
+        "total": 8,
+        "matched": 8,
+        "mismatched": 0
+      },
+      "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+      "mutants": {
+        "killed": 0,
+        "total": 0,
+        "survivors": []
+      },
+      "diffs": [],
+      "assumptions": [
+        "Input file 'input.dat' contains fixed-width text lines with line-sequential record structure.",
+        "Calculations use exact 2-decimal arithmetic rounded with ROUND_HALF_UP to match COBOL ROUNDED rules.",
+        "Out-of-range dates trigger status 'D' after interest and balance status updates, matching COBOL execution flow.",
+        "File access errors exit with status code 12 as defined in COBOL RETURN-CODE logic."
+      ],
+      "explanation": "Translated from COBOL lines 42\u201351; inspect assumptions and execution evidence.",
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": ""
+    },
+    {
+      "id": "open_files",
+      "name": "OPEN-FILES",
+      "source_lines": [
+        52,
+        62
+      ],
+      "cobol": "       OPEN-FILES.\n           OPEN INPUT ACCOUNTS\n           IF INPUT-STATUS NOT = \"00\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF\n           OPEN OUTPUT STATEMENTS\n           IF OUTPUT-STATUS NOT = \"00\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.",
+      "python": "import sys\nfrom decimal import Decimal, ROUND_HALF_UP\n\ndef main():\n    try:\n        with open(\"input.dat\", \"r\", encoding=\"utf-8\") as f_in:\n            lines = f_in.readlines()\n    except Exception:\n        sys.exit(12)\n\n    try:\n        f_out = open(\"output.dat\", \"w\", encoding=\"utf-8\")\n    except Exception:\n        sys.exit(12)\n\n    for line in lines:\n        line = line.rstrip(\"\\r\\n\")\n        if not line:\n            continue\n        if len(line) < 39:\n            line = line.ljust(39)\n\n        in_id_str = line[0:6]\n        in_sign = line[6:7]\n        in_balance_str = line[7:14]\n        in_rate_str = line[14:19]\n        in_date_str = line[19:27]\n        in_name_str = line[27:39]\n\n        try:\n            in_id = int(in_id_str)\n        except ValueError:\n            in_id = 0\n\n        balance_val = Decimal(in_balance_str) / Decimal(100)\n        if in_sign == \"-\":\n            balance_amount = -balance_val\n        else:\n            balance_amount = balance_val\n\n        rate_val = Decimal(in_rate_str) / Decimal(10000)\n\n        try:\n            in_date = int(in_date_str)\n        except ValueError:\n            in_date = 0\n\n        out_id_str = f\"{in_id:06d}\"\n        out_name_str = in_name_str[:8].ljust(8)\n        out_status = \"A\"\n\n        interest_amount = Decimal(\"0.00\")\n        raw_interest = (balance_amount * rate_val).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n        if raw_interest > Decimal(\"999.99\") or raw_interest < Decimal(\"-999.99\"):\n            out_status = \"O\"\n        else:\n            interest_amount = raw_interest\n\n        new_balance = balance_amount\n        raw_new_balance = balance_amount + interest_amount\n        if raw_new_balance > Decimal(\"99999.99\") or raw_new_balance < Decimal(\"-99999.99\"):\n            out_status = \"B\"\n        else:\n            new_balance = raw_new_balance\n\n        unsigned_interest = abs(interest_amount)\n\n        out_interest_str = f\"{interest_amount:+07.2f}\"\n        out_balance_str = f\"{new_balance:+09.2f}\"\n        unsigned_cents = int((unsigned_interest * Decimal(100)).quantize(Decimal(\"1\")))\n        out_unsigned_str = f\"{unsigned_cents:05d}\"\n\n        next_date = in_date + 1\n        out_next_date_str = f\"{next_date:08d}\"\n\n        if in_date < 19000101 or in_date > 20991231:\n            out_status = \"D\"\n\n        rec = f\"{out_id_str}{out_name_str}{out_status}{out_interest_str}{out_balance_str}{out_unsigned_str}{out_next_date_str}\\n\"\n        try:\n            f_out.write(rec)\n        except Exception:\n            f_out.close()\n            sys.exit(12)\n\n    f_out.close()\n\nif __name__ == \"__main__\":\n    main()\n",
+      "trust": "UNTESTED",
+      "sensitive": true,
+      "branch_coverage": 0.0,
+      "parity": true,
+      "reached": false,
+      "survivors": 1,
+      "unsupported": false,
+      "records": {
+        "total": 8,
+        "matched": 8,
+        "mismatched": 0
+      },
+      "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+      "mutants": {
+        "killed": 0,
+        "total": 0,
+        "survivors": []
+      },
+      "diffs": [],
+      "assumptions": [
+        "Input file 'input.dat' contains fixed-width text lines with line-sequential record structure.",
+        "Calculations use exact 2-decimal arithmetic rounded with ROUND_HALF_UP to match COBOL ROUNDED rules.",
+        "Out-of-range dates trigger status 'D' after interest and balance status updates, matching COBOL execution flow.",
+        "File access errors exit with status code 12 as defined in COBOL RETURN-CODE logic."
+      ],
+      "explanation": "Translated from COBOL lines 52\u201362; inspect assumptions and execution evidence.",
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": ""
+    },
+    {
+      "id": "read_account",
+      "name": "READ-ACCOUNT",
+      "source_lines": [
+        63,
+        70
+      ],
+      "cobol": "       READ-ACCOUNT.\n           READ ACCOUNTS\n               AT END MOVE \"Y\" TO EOF-FLAG\n           END-READ\n           IF INPUT-STATUS NOT = \"00\" AND NOT = \"10\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.",
+      "python": "import sys\nfrom decimal import Decimal, ROUND_HALF_UP\n\ndef main():\n    try:\n        with open(\"input.dat\", \"r\", encoding=\"utf-8\") as f_in:\n            lines = f_in.readlines()\n    except Exception:\n        sys.exit(12)\n\n    try:\n        f_out = open(\"output.dat\", \"w\", encoding=\"utf-8\")\n    except Exception:\n        sys.exit(12)\n\n    for line in lines:\n        line = line.rstrip(\"\\r\\n\")\n        if not line:\n            continue\n        if len(line) < 39:\n            line = line.ljust(39)\n\n        in_id_str = line[0:6]\n        in_sign = line[6:7]\n        in_balance_str = line[7:14]\n        in_rate_str = line[14:19]\n        in_date_str = line[19:27]\n        in_name_str = line[27:39]\n\n        try:\n            in_id = int(in_id_str)\n        except ValueError:\n            in_id = 0\n\n        balance_val = Decimal(in_balance_str) / Decimal(100)\n        if in_sign == \"-\":\n            balance_amount = -balance_val\n        else:\n            balance_amount = balance_val\n\n        rate_val = Decimal(in_rate_str) / Decimal(10000)\n\n        try:\n            in_date = int(in_date_str)\n        except ValueError:\n            in_date = 0\n\n        out_id_str = f\"{in_id:06d}\"\n        out_name_str = in_name_str[:8].ljust(8)\n        out_status = \"A\"\n\n        interest_amount = Decimal(\"0.00\")\n        raw_interest = (balance_amount * rate_val).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n        if raw_interest > Decimal(\"999.99\") or raw_interest < Decimal(\"-999.99\"):\n            out_status = \"O\"\n        else:\n            interest_amount = raw_interest\n\n        new_balance = balance_amount\n        raw_new_balance = balance_amount + interest_amount\n        if raw_new_balance > Decimal(\"99999.99\") or raw_new_balance < Decimal(\"-99999.99\"):\n            out_status = \"B\"\n        else:\n            new_balance = raw_new_balance\n\n        unsigned_interest = abs(interest_amount)\n\n        out_interest_str = f\"{interest_amount:+07.2f}\"\n        out_balance_str = f\"{new_balance:+09.2f}\"\n        unsigned_cents = int((unsigned_interest * Decimal(100)).quantize(Decimal(\"1\")))\n        out_unsigned_str = f\"{unsigned_cents:05d}\"\n\n        next_date = in_date + 1\n        out_next_date_str = f\"{next_date:08d}\"\n\n        if in_date < 19000101 or in_date > 20991231:\n            out_status = \"D\"\n\n        rec = f\"{out_id_str}{out_name_str}{out_status}{out_interest_str}{out_balance_str}{out_unsigned_str}{out_next_date_str}\\n\"\n        try:\n            f_out.write(rec)\n        except Exception:\n            f_out.close()\n            sys.exit(12)\n\n    f_out.close()\n\nif __name__ == \"__main__\":\n    main()\n",
+      "trust": "UNTESTED",
+      "sensitive": true,
+      "branch_coverage": 0.0,
+      "parity": true,
+      "reached": false,
+      "survivors": 1,
+      "unsupported": false,
+      "records": {
+        "total": 8,
+        "matched": 8,
+        "mismatched": 0
+      },
+      "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+      "mutants": {
+        "killed": 0,
+        "total": 0,
+        "survivors": []
+      },
+      "diffs": [],
+      "assumptions": [
+        "Input file 'input.dat' contains fixed-width text lines with line-sequential record structure.",
+        "Calculations use exact 2-decimal arithmetic rounded with ROUND_HALF_UP to match COBOL ROUNDED rules.",
+        "Out-of-range dates trigger status 'D' after interest and balance status updates, matching COBOL execution flow.",
+        "File access errors exit with status code 12 as defined in COBOL RETURN-CODE logic."
+      ],
+      "explanation": "Translated from COBOL lines 63\u201370; inspect assumptions and execution evidence.",
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": ""
+    },
+    {
+      "id": "calculate_statement",
+      "name": "CALCULATE-STATEMENT",
+      "source_lines": [
+        71,
+        93
+      ],
+      "cobol": "       CALCULATE-STATEMENT.\n           INITIALIZE STATEMENT-RECORD\n           MOVE IN-ID TO OUT-ID\n           MOVE IN-NAME TO OUT-NAME\n           MOVE \"A\" TO OUT-STATUS\n           MOVE IN-BALANCE TO BALANCE-AMOUNT\n           IF IN-SIGN = \"-\"\n               COMPUTE BALANCE-AMOUNT = 0 - BALANCE-AMOUNT\n           END-IF\n           MOVE ZERO TO INTEREST-AMOUNT\n           COMPUTE INTEREST-AMOUNT ROUNDED =\n               BALANCE-AMOUNT * IN-RATE\n               ON SIZE ERROR MOVE \"O\" TO OUT-STATUS\n           END-COMPUTE\n           MOVE BALANCE-AMOUNT TO NEW-BALANCE\n           COMPUTE NEW-BALANCE = BALANCE-AMOUNT + INTEREST-AMOUNT\n               ON SIZE ERROR MOVE \"B\" TO OUT-STATUS\n           END-COMPUTE\n           MOVE INTEREST-AMOUNT TO UNSIGNED-INTEREST\n           MOVE INTEREST-AMOUNT TO OUT-INTEREST\n           MOVE NEW-BALANCE TO OUT-BALANCE\n           MOVE UNSIGNED-INTEREST TO OUT-UNSIGNED\n           PERFORM ADVANCE-LEGACY-DATE.",
+      "python": "import sys\nfrom decimal import Decimal, ROUND_HALF_UP\n\ndef main():\n    try:\n        with open(\"input.dat\", \"r\", encoding=\"utf-8\") as f_in:\n            lines = f_in.readlines()\n    except Exception:\n        sys.exit(12)\n\n    try:\n        f_out = open(\"output.dat\", \"w\", encoding=\"utf-8\")\n    except Exception:\n        sys.exit(12)\n\n    for line in lines:\n        line = line.rstrip(\"\\r\\n\")\n        if not line:\n            continue\n        if len(line) < 39:\n            line = line.ljust(39)\n\n        in_id_str = line[0:6]\n        in_sign = line[6:7]\n        in_balance_str = line[7:14]\n        in_rate_str = line[14:19]\n        in_date_str = line[19:27]\n        in_name_str = line[27:39]\n\n        try:\n            in_id = int(in_id_str)\n        except ValueError:\n            in_id = 0\n\n        balance_val = Decimal(in_balance_str) / Decimal(100)\n        if in_sign == \"-\":\n            balance_amount = -balance_val\n        else:\n            balance_amount = balance_val\n\n        rate_val = Decimal(in_rate_str) / Decimal(10000)\n\n        try:\n            in_date = int(in_date_str)\n        except ValueError:\n            in_date = 0\n\n        out_id_str = f\"{in_id:06d}\"\n        out_name_str = in_name_str[:8].ljust(8)\n        out_status = \"A\"\n\n        interest_amount = Decimal(\"0.00\")\n        raw_interest = (balance_amount * rate_val).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n        if raw_interest > Decimal(\"999.99\") or raw_interest < Decimal(\"-999.99\"):\n            out_status = \"O\"\n        else:\n            interest_amount = raw_interest\n\n        new_balance = balance_amount\n        raw_new_balance = balance_amount + interest_amount\n        if raw_new_balance > Decimal(\"99999.99\") or raw_new_balance < Decimal(\"-99999.99\"):\n            out_status = \"B\"\n        else:\n            new_balance = raw_new_balance\n\n        unsigned_interest = abs(interest_amount)\n\n        out_interest_str = f\"{interest_amount:+07.2f}\"\n        out_balance_str = f\"{new_balance:+09.2f}\"\n        unsigned_cents = int((unsigned_interest * Decimal(100)).quantize(Decimal(\"1\")))\n        out_unsigned_str = f\"{unsigned_cents:05d}\"\n\n        next_date = in_date + 1\n        out_next_date_str = f\"{next_date:08d}\"\n\n        if in_date < 19000101 or in_date > 20991231:\n            out_status = \"D\"\n\n        rec = f\"{out_id_str}{out_name_str}{out_status}{out_interest_str}{out_balance_str}{out_unsigned_str}{out_next_date_str}\\n\"\n        try:\n            f_out.write(rec)\n        except Exception:\n            f_out.close()\n            sys.exit(12)\n\n    f_out.close()\n\nif __name__ == \"__main__\":\n    main()\n",
+      "trust": "UNTESTED",
+      "sensitive": true,
+      "branch_coverage": 0.0,
+      "parity": true,
+      "reached": false,
+      "survivors": 1,
+      "unsupported": false,
+      "records": {
+        "total": 8,
+        "matched": 8,
+        "mismatched": 0
+      },
+      "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+      "mutants": {
+        "killed": 0,
+        "total": 0,
+        "survivors": []
+      },
+      "diffs": [],
+      "assumptions": [
+        "Input file 'input.dat' contains fixed-width text lines with line-sequential record structure.",
+        "Calculations use exact 2-decimal arithmetic rounded with ROUND_HALF_UP to match COBOL ROUNDED rules.",
+        "Out-of-range dates trigger status 'D' after interest and balance status updates, matching COBOL execution flow.",
+        "File access errors exit with status code 12 as defined in COBOL RETURN-CODE logic."
+      ],
+      "explanation": "Translated from COBOL lines 71\u201393; inspect assumptions and execution evidence.",
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": ""
+    },
+    {
+      "id": "advance_legacy_date",
+      "name": "ADVANCE-LEGACY-DATE",
+      "source_lines": [
+        94,
+        100
+      ],
+      "cobol": "       ADVANCE-LEGACY-DATE.\n      * This legacy rule increments a number, NOT a calendar date.\n      * Preserve its December 32 / February 30 behavior in translation.\n           COMPUTE OUT-NEXT-DATE = IN-DATE + 1\n           IF IN-DATE < 19000101 OR IN-DATE > 20991231\n               MOVE \"D\" TO OUT-STATUS\n           END-IF.",
+      "python": "import sys\nfrom decimal import Decimal, ROUND_HALF_UP\n\ndef main():\n    try:\n        with open(\"input.dat\", \"r\", encoding=\"utf-8\") as f_in:\n            lines = f_in.readlines()\n    except Exception:\n        sys.exit(12)\n\n    try:\n        f_out = open(\"output.dat\", \"w\", encoding=\"utf-8\")\n    except Exception:\n        sys.exit(12)\n\n    for line in lines:\n        line = line.rstrip(\"\\r\\n\")\n        if not line:\n            continue\n        if len(line) < 39:\n            line = line.ljust(39)\n\n        in_id_str = line[0:6]\n        in_sign = line[6:7]\n        in_balance_str = line[7:14]\n        in_rate_str = line[14:19]\n        in_date_str = line[19:27]\n        in_name_str = line[27:39]\n\n        try:\n            in_id = int(in_id_str)\n        except ValueError:\n            in_id = 0\n\n        balance_val = Decimal(in_balance_str) / Decimal(100)\n        if in_sign == \"-\":\n            balance_amount = -balance_val\n        else:\n            balance_amount = balance_val\n\n        rate_val = Decimal(in_rate_str) / Decimal(10000)\n\n        try:\n            in_date = int(in_date_str)\n        except ValueError:\n            in_date = 0\n\n        out_id_str = f\"{in_id:06d}\"\n        out_name_str = in_name_str[:8].ljust(8)\n        out_status = \"A\"\n\n        interest_amount = Decimal(\"0.00\")\n        raw_interest = (balance_amount * rate_val).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n        if raw_interest > Decimal(\"999.99\") or raw_interest < Decimal(\"-999.99\"):\n            out_status = \"O\"\n        else:\n            interest_amount = raw_interest\n\n        new_balance = balance_amount\n        raw_new_balance = balance_amount + interest_amount\n        if raw_new_balance > Decimal(\"99999.99\") or raw_new_balance < Decimal(\"-99999.99\"):\n            out_status = \"B\"\n        else:\n            new_balance = raw_new_balance\n\n        unsigned_interest = abs(interest_amount)\n\n        out_interest_str = f\"{interest_amount:+07.2f}\"\n        out_balance_str = f\"{new_balance:+09.2f}\"\n        unsigned_cents = int((unsigned_interest * Decimal(100)).quantize(Decimal(\"1\")))\n        out_unsigned_str = f\"{unsigned_cents:05d}\"\n\n        next_date = in_date + 1\n        out_next_date_str = f\"{next_date:08d}\"\n\n        if in_date < 19000101 or in_date > 20991231:\n            out_status = \"D\"\n\n        rec = f\"{out_id_str}{out_name_str}{out_status}{out_interest_str}{out_balance_str}{out_unsigned_str}{out_next_date_str}\\n\"\n        try:\n            f_out.write(rec)\n        except Exception:\n            f_out.close()\n            sys.exit(12)\n\n    f_out.close()\n\nif __name__ == \"__main__\":\n    main()\n",
+      "trust": "UNTESTED",
+      "sensitive": true,
+      "branch_coverage": 0.0,
+      "parity": true,
+      "reached": false,
+      "survivors": 1,
+      "unsupported": false,
+      "records": {
+        "total": 8,
+        "matched": 8,
+        "mismatched": 0
+      },
+      "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+      "mutants": {
+        "killed": 0,
+        "total": 0,
+        "survivors": []
+      },
+      "diffs": [],
+      "assumptions": [
+        "Input file 'input.dat' contains fixed-width text lines with line-sequential record structure.",
+        "Calculations use exact 2-decimal arithmetic rounded with ROUND_HALF_UP to match COBOL ROUNDED rules.",
+        "Out-of-range dates trigger status 'D' after interest and balance status updates, matching COBOL execution flow.",
+        "File access errors exit with status code 12 as defined in COBOL RETURN-CODE logic."
+      ],
+      "explanation": "Translated from COBOL lines 94\u2013100; inspect assumptions and execution evidence.",
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": ""
+    },
+    {
+      "id": "write_statement",
+      "name": "WRITE-STATEMENT",
+      "source_lines": [
+        101,
+        106
+      ],
+      "cobol": "       WRITE-STATEMENT.\n           WRITE STATEMENT-RECORD\n           IF OUTPUT-STATUS NOT = \"00\"\n               MOVE 12 TO RETURN-CODE\n               STOP RUN\n           END-IF.",
+      "python": "import sys\nfrom decimal import Decimal, ROUND_HALF_UP\n\ndef main():\n    try:\n        with open(\"input.dat\", \"r\", encoding=\"utf-8\") as f_in:\n            lines = f_in.readlines()\n    except Exception:\n        sys.exit(12)\n\n    try:\n        f_out = open(\"output.dat\", \"w\", encoding=\"utf-8\")\n    except Exception:\n        sys.exit(12)\n\n    for line in lines:\n        line = line.rstrip(\"\\r\\n\")\n        if not line:\n            continue\n        if len(line) < 39:\n            line = line.ljust(39)\n\n        in_id_str = line[0:6]\n        in_sign = line[6:7]\n        in_balance_str = line[7:14]\n        in_rate_str = line[14:19]\n        in_date_str = line[19:27]\n        in_name_str = line[27:39]\n\n        try:\n            in_id = int(in_id_str)\n        except ValueError:\n            in_id = 0\n\n        balance_val = Decimal(in_balance_str) / Decimal(100)\n        if in_sign == \"-\":\n            balance_amount = -balance_val\n        else:\n            balance_amount = balance_val\n\n        rate_val = Decimal(in_rate_str) / Decimal(10000)\n\n        try:\n            in_date = int(in_date_str)\n        except ValueError:\n            in_date = 0\n\n        out_id_str = f\"{in_id:06d}\"\n        out_name_str = in_name_str[:8].ljust(8)\n        out_status = \"A\"\n\n        interest_amount = Decimal(\"0.00\")\n        raw_interest = (balance_amount * rate_val).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n        if raw_interest > Decimal(\"999.99\") or raw_interest < Decimal(\"-999.99\"):\n            out_status = \"O\"\n        else:\n            interest_amount = raw_interest\n\n        new_balance = balance_amount\n        raw_new_balance = balance_amount + interest_amount\n        if raw_new_balance > Decimal(\"99999.99\") or raw_new_balance < Decimal(\"-99999.99\"):\n            out_status = \"B\"\n        else:\n            new_balance = raw_new_balance\n\n        unsigned_interest = abs(interest_amount)\n\n        out_interest_str = f\"{interest_amount:+07.2f}\"\n        out_balance_str = f\"{new_balance:+09.2f}\"\n        unsigned_cents = int((unsigned_interest * Decimal(100)).quantize(Decimal(\"1\")))\n        out_unsigned_str = f\"{unsigned_cents:05d}\"\n\n        next_date = in_date + 1\n        out_next_date_str = f\"{next_date:08d}\"\n\n        if in_date < 19000101 or in_date > 20991231:\n            out_status = \"D\"\n\n        rec = f\"{out_id_str}{out_name_str}{out_status}{out_interest_str}{out_balance_str}{out_unsigned_str}{out_next_date_str}\\n\"\n        try:\n            f_out.write(rec)\n        except Exception:\n            f_out.close()\n            sys.exit(12)\n\n    f_out.close()\n\nif __name__ == \"__main__\":\n    main()\n",
+      "trust": "UNTESTED",
+      "sensitive": true,
+      "branch_coverage": 0.0,
+      "parity": true,
+      "reached": false,
+      "survivors": 1,
+      "unsupported": false,
+      "records": {
+        "total": 8,
+        "matched": 8,
+        "mismatched": 0
+      },
+      "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+      "mutants": {
+        "killed": 0,
+        "total": 0,
+        "survivors": []
+      },
+      "diffs": [],
+      "assumptions": [
+        "Input file 'input.dat' contains fixed-width text lines with line-sequential record structure.",
+        "Calculations use exact 2-decimal arithmetic rounded with ROUND_HALF_UP to match COBOL ROUNDED rules.",
+        "Out-of-range dates trigger status 'D' after interest and balance status updates, matching COBOL execution flow.",
+        "File access errors exit with status code 12 as defined in COBOL RETURN-CODE logic."
+      ],
+      "explanation": "Translated from COBOL lines 101\u2013106; inspect assumptions and execution evidence.",
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": ""
+    }
+  ],
+  "replayed": false,
+  "claim": "Parity on tested inputs; not proof of equivalence.",
+  "baseline": true
+}

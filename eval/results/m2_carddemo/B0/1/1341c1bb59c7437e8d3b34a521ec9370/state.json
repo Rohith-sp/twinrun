@@ -1,0 +1,7 @@
+{
+  "id": "1341c1bb59c7437e8d3b34a521ec9370",
+  "status": "failed",
+  "stage": "translate",
+  "replayed": false,
+  "error": "Gemini unavailable after bounded retries"
+}

@@ -56,8 +56,42 @@ and M2. Results are retained in `eval/results/` (`runs.json`, `runs.csv`,
 
 <!-- EVAL_RESULTS -->
 
-B1 practitioner timing is **not** fabricated. Five seeds are not five independent
-model samples; identical requests intentionally reuse the response cache.
+### Measured results (`GEMINI_MODEL=gemini-3.5-flash`)
+
+| Module | Config | Runs | Failures | Best parity | Worst | Median |
+|---|---|---:|---:|---:|---:|---:|
+| m1_interest | B0 | 5 | 0 | 1.0 | 1.0 | 1.0 |
+| m1_interest | twinrun | 5 | 0 | 1.0 | 1.0 | 1.0 |
+| m1_interest | twinrun-no-repair | 5 | 0 | 1.0 | 1.0 | 1.0 |
+| m2_carddemo | B0 | 5 | 5 | n/a | n/a | n/a |
+| m2_carddemo | twinrun | 5 | 5 | n/a | n/a | n/a |
+| m2_carddemo | twinrun-no-repair | 5 | 5 | n/a | n/a | n/a |
+
+| Module | Config | Mutation | Coverage | Functions inspected/run | Hazard recall |
+|---|---|---:|---:|---:|---:|
+| m1_interest | B0 | n/a | 0.812 | 6 | 12/12 |
+| m1_interest | twinrun | 0.950 | 0.667 | 6 | 12/12 |
+| m1_interest | twinrun-no-repair | 0.950 | 0.667 | 6 | 12/12 |
+
+Interpretation, without overclaiming:
+
+- **M1 was too easy for B0.** The unconstrained baseline already reached full
+  record parity on all five seeds. This module therefore measures the pipeline
+  and hazard machinery, not the value of the repair loop.
+- TwinRun also reached full parity; mutation survivors (mean score 0.95) keep
+  every function below `TESTED`, so six functions per run need inspection.
+- Repair made no difference on M1 because parity was reached before repair.
+- Hazard recall against M1's twelve planted sites is 12/12. Precision is a lower
+  bound because the planted list is not exhaustive.
+- **M2 did not produce a usable comparison.** TwinRun correctly failed closed on
+  unsupported BINARY/COMP, group REDEFINES and statement grammar. B0's one-shot
+  translation timed out five times at the 30 s request budget, and all failures
+  are retained in `runs.json` and per-run ledgers. This is an honest negative
+  result, not a parity claim.
+- Evaluation rows were served from the exact-request cache, so their token/cost
+  columns are zero by design. The separate cold `out/m1-live8` run used **37,810
+  tokens across 7 translation calls**; cost is unknown because no price is
+  configured. B1 practitioner timing is not fabricated.
 
 ## Known limitations
 

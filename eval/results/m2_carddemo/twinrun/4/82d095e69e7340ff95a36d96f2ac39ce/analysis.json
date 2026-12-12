@@ -1,0 +1,3670 @@
+{
+  "expanded_source": "      ******************************************************************\n      * Program     : CBCUS01C.CBL                                      \n      * Application : CardDemo                                          \n      * Type        : BATCH COBOL Program                                \n      * Function    : Read and print customer data file.                \n      ******************************************************************\n      * Copyright Amazon.com, Inc. or its affiliates.                   \n      * All Rights Reserved.                                            \n      *                                                                 \n      * Licensed under the Apache License, Version 2.0 (the \"License\"). \n      * You may not use this file except in compliance with the License.\n      * You may obtain a copy of the License at                         \n      *                                                                 \n      *    http://www.apache.org/licenses/LICENSE-2.0                   \n      *                                                                 \n      * Unless required by applicable law or agreed to in writing,      \n      * software distributed under the License is distributed on an     \n      * \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,    \n      * either express or implied. See the License for the specific     \n      * language governing permissions and limitations under the License\n      ******************************************************************\n      * TwinRun adapter: modified from pinned AWS CardDemo original.\n      * See CONVERSION.md for the complete change list and limits.\n       IDENTIFICATION DIVISION.\n       PROGRAM-ID.    CBCUS01C.\n       AUTHOR.        AWS.\n \n       ENVIRONMENT DIVISION.\n       INPUT-OUTPUT SECTION.\n       FILE-CONTROL.\n           SELECT CUSTFILE-FILE ASSIGN TO \"input.dat\"\n                  ORGANIZATION IS LINE SEQUENTIAL\n                  ACCESS MODE  IS SEQUENTIAL\n                  FILE STATUS  IS CUSTFILE-STATUS.\n      *\n       DATA DIVISION.\n       FILE SECTION.\n       FD  CUSTFILE-FILE.\n       01  FD-CUSTFILE-REC.\n           05 FD-CUST-ID                        PIC 9(09).\n           05 FD-CUST-DATA                      PIC X(491).\n\n       WORKING-STORAGE SECTION.\n\n      *****************************************************************\n      *****************************************************************\n      *    Data-structure for Customer entity (RECLN 500)\n      *****************************************************************\n       01  CUSTOMER-RECORD.\n           05  CUST-ID                                 PIC 9(09).\n           05  CUST-FIRST-NAME                         PIC X(25).\n           05  CUST-MIDDLE-NAME                        PIC X(25).\n           05  CUST-LAST-NAME                          PIC X(25).\n           05  CUST-ADDR-LINE-1                        PIC X(50).\n           05  CUST-ADDR-LINE-2                        PIC X(50).\n           05  CUST-ADDR-LINE-3                        PIC X(50).         \n           05  CUST-ADDR-STATE-CD                      PIC X(02).\n           05  CUST-ADDR-COUNTRY-CD                    PIC X(03).\n           05  CUST-ADDR-ZIP                           PIC X(10).\n           05  CUST-PHONE-NUM-1                        PIC X(15).\n           05  CUST-PHONE-NUM-2                        PIC X(15).\n           05  CUST-SSN                                PIC 9(09).\n           05  CUST-GOVT-ISSUED-ID                     PIC X(20).\n           05  CUST-DOB-YYYY-MM-DD                     PIC X(10).\n           05  CUST-EFT-ACCOUNT-ID                     PIC X(10).\n           05  CUST-PRI-CARD-HOLDER-IND                PIC X(01).\n           05  CUST-FICO-CREDIT-SCORE                  PIC 9(03).\n           05  FILLER                                  PIC X(168).      \n      *\n      * Ver: CardDemo_v1.0-15-g27d6c6f-68 Date: 2022-07-19 23:16:00 CDT\n      *\n       01  CUSTFILE-STATUS.\n           05  CUSTFILE-STAT1      PIC X.\n           05  CUSTFILE-STAT2      PIC X.\n\n       01  IO-STATUS.\n           05  IO-STAT1            PIC X.\n           05  IO-STAT2            PIC X.\n       01  TWO-BYTES-BINARY        PIC 9(4) BINARY.\n       01  TWO-BYTES-ALPHA         REDEFINES TWO-BYTES-BINARY.\n           05  TWO-BYTES-LEFT      PIC X.\n           05  TWO-BYTES-RIGHT     PIC X.\n       01  IO-STATUS-04.\n           05  IO-STATUS-0401      PIC 9   VALUE 0.\n           05  IO-STATUS-0403      PIC 999 VALUE 0.\n\n       01  APPL-RESULT             PIC S9(9)   COMP.\n           88  APPL-AOK            VALUE 0.\n           88  APPL-EOF            VALUE 16.\n\n       01  END-OF-FILE             PIC X(01)    VALUE 'N'.\n       01  ABCODE                  PIC S9(9) BINARY.\n       01  TIMING                  PIC S9(9) BINARY. \n\n      *****************************************************************\n       PROCEDURE DIVISION.\n           DISPLAY 'START OF EXECUTION OF PROGRAM CBCUS01C'.\n           PERFORM 0000-CUSTFILE-OPEN.\n\n           PERFORM UNTIL END-OF-FILE = 'Y'\n               IF  END-OF-FILE = 'N'\n                   PERFORM 1000-CUSTFILE-GET-NEXT\n                   IF  END-OF-FILE = 'N'\n                       DISPLAY CUSTOMER-RECORD \n                   END-IF\n               END-IF\n           END-PERFORM.\n\n           PERFORM 9000-CUSTFILE-CLOSE.\n\n           DISPLAY 'END OF EXECUTION OF PROGRAM CBCUS01C'.\n\n           GOBACK.\n\n      *****************************************************************\n      * I/O ROUTINES TO ACCESS A KSDS, VSAM DATA SET...               *\n      *****************************************************************\n       1000-CUSTFILE-GET-NEXT.\n           READ CUSTFILE-FILE INTO CUSTOMER-RECORD.\n           IF  CUSTFILE-STATUS = '00'\n               MOVE 0 TO APPL-RESULT\n               DISPLAY CUSTOMER-RECORD \n           ELSE\n               IF  CUSTFILE-STATUS = '10'\n                   MOVE 16 TO APPL-RESULT\n               ELSE\n                   MOVE 12 TO APPL-RESULT\n               END-IF\n           END-IF\n           IF  APPL-AOK\n               CONTINUE\n           ELSE\n               IF  APPL-EOF\n                   MOVE 'Y' TO END-OF-FILE\n               ELSE\n                   DISPLAY 'ERROR READING CUSTOMER FILE'\n                   MOVE CUSTFILE-STATUS TO IO-STATUS\n                   PERFORM Z-DISPLAY-IO-STATUS\n                   PERFORM Z-ABEND-PROGRAM\n               END-IF\n           END-IF\n           EXIT.\n      *---------------------------------------------------------------*\n       0000-CUSTFILE-OPEN.\n           MOVE 8 TO APPL-RESULT.\n           OPEN INPUT CUSTFILE-FILE\n           IF  CUSTFILE-STATUS = '00'\n               MOVE 0 TO APPL-RESULT\n           ELSE\n               MOVE 12 TO APPL-RESULT\n           END-IF\n           IF  APPL-AOK\n               CONTINUE\n           ELSE\n               DISPLAY 'ERROR OPENING CUSTFILE'\n               MOVE CUSTFILE-STATUS TO IO-STATUS\n               PERFORM Z-DISPLAY-IO-STATUS\n               PERFORM Z-ABEND-PROGRAM\n           END-IF\n           EXIT.\n      *---------------------------------------------------------------*\n       9000-CUSTFILE-CLOSE.\n           ADD 8 TO ZERO GIVING APPL-RESULT.\n           CLOSE CUSTFILE-FILE\n           IF  CUSTFILE-STATUS = '00'\n               SUBTRACT APPL-RESULT FROM APPL-RESULT\n           ELSE\n               ADD 12 TO ZERO GIVING APPL-RESULT\n           END-IF\n           IF  APPL-AOK\n               CONTINUE\n           ELSE\n               DISPLAY 'ERROR CLOSING CUSTOMER FILE'\n               MOVE CUSTFILE-STATUS TO IO-STATUS\n               PERFORM Z-DISPLAY-IO-STATUS\n               PERFORM Z-ABEND-PROGRAM\n           END-IF\n           EXIT.\n\n       Z-ABEND-PROGRAM.\n           DISPLAY 'ABENDING PROGRAM'\n           MOVE 0 TO TIMING\n           MOVE 999 TO ABCODE\n           MOVE 12 TO RETURN-CODE\n           STOP RUN.\n\n      *****************************************************************\n       Z-DISPLAY-IO-STATUS.\n           IF  IO-STATUS NOT NUMERIC\n           OR  IO-STAT1 = '9'\n               MOVE IO-STAT1 TO IO-STATUS-04(1:1)\n               MOVE 0        TO TWO-BYTES-BINARY\n               MOVE IO-STAT2 TO TWO-BYTES-RIGHT\n               MOVE TWO-BYTES-BINARY TO IO-STATUS-0403\n               DISPLAY 'FILE STATUS IS: NNNN' IO-STATUS-04 \n           ELSE\n               MOVE '0000' TO IO-STATUS-04\n               MOVE IO-STATUS TO IO-STATUS-04(3:2)\n               DISPLAY 'FILE STATUS IS: NNNN' IO-STATUS-04 \n           END-IF\n           EXIT.\n\n      *\n      * Ver: CardDemo_v2.0-25-gdb72e6b-235 Date: 2025-04-29 11:01:28 CDT\n      *\n",
+  "source_map": [
+    {
+      "file": "<source>",
+      "line": 1
+    },
+    {
+      "file": "<source>",
+      "line": 2
+    },
+    {
+      "file": "<source>",
+      "line": 3
+    },
+    {
+      "file": "<source>",
+      "line": 4
+    },
+    {
+      "file": "<source>",
+      "line": 5
+    },
+    {
+      "file": "<source>",
+      "line": 6
+    },
+    {
+      "file": "<source>",
+      "line": 7
+    },
+    {
+      "file": "<source>",
+      "line": 8
+    },
+    {
+      "file": "<source>",
+      "line": 9
+    },
+    {
+      "file": "<source>",
+      "line": 10
+    },
+    {
+      "file": "<source>",
+      "line": 11
+    },
+    {
+      "file": "<source>",
+      "line": 12
+    },
+    {
+      "file": "<source>",
+      "line": 13
+    },
+    {
+      "file": "<source>",
+      "line": 14
+    },
+    {
+      "file": "<source>",
+      "line": 15
+    },
+    {
+      "file": "<source>",
+      "line": 16
+    },
+    {
+      "file": "<source>",
+      "line": 17
+    },
+    {
+      "file": "<source>",
+      "line": 18
+    },
+    {
+      "file": "<source>",
+      "line": 19
+    },
+    {
+      "file": "<source>",
+      "line": 20
+    },
+    {
+      "file": "<source>",
+      "line": 21
+    },
+    {
+      "file": "<source>",
+      "line": 22
+    },
+    {
+      "file": "<source>",
+      "line": 23
+    },
+    {
+      "file": "<source>",
+      "line": 24
+    },
+    {
+      "file": "<source>",
+      "line": 25
+    },
+    {
+      "file": "<source>",
+      "line": 26
+    },
+    {
+      "file": "<source>",
+      "line": 27
+    },
+    {
+      "file": "<source>",
+      "line": 28
+    },
+    {
+      "file": "<source>",
+      "line": 29
+    },
+    {
+      "file": "<source>",
+      "line": 30
+    },
+    {
+      "file": "<source>",
+      "line": 31
+    },
+    {
+      "file": "<source>",
+      "line": 32
+    },
+    {
+      "file": "<source>",
+      "line": 33
+    },
+    {
+      "file": "<source>",
+      "line": 34
+    },
+    {
+      "file": "<source>",
+      "line": 35
+    },
+    {
+      "file": "<source>",
+      "line": 36
+    },
+    {
+      "file": "<source>",
+      "line": 37
+    },
+    {
+      "file": "<source>",
+      "line": 38
+    },
+    {
+      "file": "<source>",
+      "line": 39
+    },
+    {
+      "file": "<source>",
+      "line": 40
+    },
+    {
+      "file": "<source>",
+      "line": 41
+    },
+    {
+      "file": "<source>",
+      "line": 42
+    },
+    {
+      "file": "<source>",
+      "line": 43
+    },
+    {
+      "file": "<source>",
+      "line": 44
+    },
+    {
+      "file": "<source>",
+      "line": 45
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 1
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 2
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 3
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 4
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 5
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 6
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 7
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 8
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 9
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 10
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 11
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 12
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 13
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 14
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 15
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 16
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 17
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 18
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 19
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 20
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 21
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 22
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 23
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 24
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 25
+    },
+    {
+      "file": "CVCUS01Y.cpy",
+      "line": 26
+    },
+    {
+      "file": "<source>",
+      "line": 47
+    },
+    {
+      "file": "<source>",
+      "line": 48
+    },
+    {
+      "file": "<source>",
+      "line": 49
+    },
+    {
+      "file": "<source>",
+      "line": 50
+    },
+    {
+      "file": "<source>",
+      "line": 51
+    },
+    {
+      "file": "<source>",
+      "line": 52
+    },
+    {
+      "file": "<source>",
+      "line": 53
+    },
+    {
+      "file": "<source>",
+      "line": 54
+    },
+    {
+      "file": "<source>",
+      "line": 55
+    },
+    {
+      "file": "<source>",
+      "line": 56
+    },
+    {
+      "file": "<source>",
+      "line": 57
+    },
+    {
+      "file": "<source>",
+      "line": 58
+    },
+    {
+      "file": "<source>",
+      "line": 59
+    },
+    {
+      "file": "<source>",
+      "line": 60
+    },
+    {
+      "file": "<source>",
+      "line": 61
+    },
+    {
+      "file": "<source>",
+      "line": 62
+    },
+    {
+      "file": "<source>",
+      "line": 63
+    },
+    {
+      "file": "<source>",
+      "line": 64
+    },
+    {
+      "file": "<source>",
+      "line": 65
+    },
+    {
+      "file": "<source>",
+      "line": 66
+    },
+    {
+      "file": "<source>",
+      "line": 67
+    },
+    {
+      "file": "<source>",
+      "line": 68
+    },
+    {
+      "file": "<source>",
+      "line": 69
+    },
+    {
+      "file": "<source>",
+      "line": 70
+    },
+    {
+      "file": "<source>",
+      "line": 71
+    },
+    {
+      "file": "<source>",
+      "line": 72
+    },
+    {
+      "file": "<source>",
+      "line": 73
+    },
+    {
+      "file": "<source>",
+      "line": 74
+    },
+    {
+      "file": "<source>",
+      "line": 75
+    },
+    {
+      "file": "<source>",
+      "line": 76
+    },
+    {
+      "file": "<source>",
+      "line": 77
+    },
+    {
+      "file": "<source>",
+      "line": 78
+    },
+    {
+      "file": "<source>",
+      "line": 79
+    },
+    {
+      "file": "<source>",
+      "line": 80
+    },
+    {
+      "file": "<source>",
+      "line": 81
+    },
+    {
+      "file": "<source>",
+      "line": 82
+    },
+    {
+      "file": "<source>",
+      "line": 83
+    },
+    {
+      "file": "<source>",
+      "line": 84
+    },
+    {
+      "file": "<source>",
+      "line": 85
+    },
+    {
+      "file": "<source>",
+      "line": 86
+    },
+    {
+      "file": "<source>",
+      "line": 87
+    },
+    {
+      "file": "<source>",
+      "line": 88
+    },
+    {
+      "file": "<source>",
+      "line": 89
+    },
+    {
+      "file": "<source>",
+      "line": 90
+    },
+    {
+      "file": "<source>",
+      "line": 91
+    },
+    {
+      "file": "<source>",
+      "line": 92
+    },
+    {
+      "file": "<source>",
+      "line": 93
+    },
+    {
+      "file": "<source>",
+      "line": 94
+    },
+    {
+      "file": "<source>",
+      "line": 95
+    },
+    {
+      "file": "<source>",
+      "line": 96
+    },
+    {
+      "file": "<source>",
+      "line": 97
+    },
+    {
+      "file": "<source>",
+      "line": 98
+    },
+    {
+      "file": "<source>",
+      "line": 99
+    },
+    {
+      "file": "<source>",
+      "line": 100
+    },
+    {
+      "file": "<source>",
+      "line": 101
+    },
+    {
+      "file": "<source>",
+      "line": 102
+    },
+    {
+      "file": "<source>",
+      "line": 103
+    },
+    {
+      "file": "<source>",
+      "line": 104
+    },
+    {
+      "file": "<source>",
+      "line": 105
+    },
+    {
+      "file": "<source>",
+      "line": 106
+    },
+    {
+      "file": "<source>",
+      "line": 107
+    },
+    {
+      "file": "<source>",
+      "line": 108
+    },
+    {
+      "file": "<source>",
+      "line": 109
+    },
+    {
+      "file": "<source>",
+      "line": 110
+    },
+    {
+      "file": "<source>",
+      "line": 111
+    },
+    {
+      "file": "<source>",
+      "line": 112
+    },
+    {
+      "file": "<source>",
+      "line": 113
+    },
+    {
+      "file": "<source>",
+      "line": 114
+    },
+    {
+      "file": "<source>",
+      "line": 115
+    },
+    {
+      "file": "<source>",
+      "line": 116
+    },
+    {
+      "file": "<source>",
+      "line": 117
+    },
+    {
+      "file": "<source>",
+      "line": 118
+    },
+    {
+      "file": "<source>",
+      "line": 119
+    },
+    {
+      "file": "<source>",
+      "line": 120
+    },
+    {
+      "file": "<source>",
+      "line": 121
+    },
+    {
+      "file": "<source>",
+      "line": 122
+    },
+    {
+      "file": "<source>",
+      "line": 123
+    },
+    {
+      "file": "<source>",
+      "line": 124
+    },
+    {
+      "file": "<source>",
+      "line": 125
+    },
+    {
+      "file": "<source>",
+      "line": 126
+    },
+    {
+      "file": "<source>",
+      "line": 127
+    },
+    {
+      "file": "<source>",
+      "line": 128
+    },
+    {
+      "file": "<source>",
+      "line": 129
+    },
+    {
+      "file": "<source>",
+      "line": 130
+    },
+    {
+      "file": "<source>",
+      "line": 131
+    },
+    {
+      "file": "<source>",
+      "line": 132
+    },
+    {
+      "file": "<source>",
+      "line": 133
+    },
+    {
+      "file": "<source>",
+      "line": 134
+    },
+    {
+      "file": "<source>",
+      "line": 135
+    },
+    {
+      "file": "<source>",
+      "line": 136
+    },
+    {
+      "file": "<source>",
+      "line": 137
+    },
+    {
+      "file": "<source>",
+      "line": 138
+    },
+    {
+      "file": "<source>",
+      "line": 139
+    },
+    {
+      "file": "<source>",
+      "line": 140
+    },
+    {
+      "file": "<source>",
+      "line": 141
+    },
+    {
+      "file": "<source>",
+      "line": 142
+    },
+    {
+      "file": "<source>",
+      "line": 143
+    },
+    {
+      "file": "<source>",
+      "line": 144
+    },
+    {
+      "file": "<source>",
+      "line": 145
+    },
+    {
+      "file": "<source>",
+      "line": 146
+    },
+    {
+      "file": "<source>",
+      "line": 147
+    },
+    {
+      "file": "<source>",
+      "line": 148
+    },
+    {
+      "file": "<source>",
+      "line": 149
+    },
+    {
+      "file": "<source>",
+      "line": 150
+    },
+    {
+      "file": "<source>",
+      "line": 151
+    },
+    {
+      "file": "<source>",
+      "line": 152
+    },
+    {
+      "file": "<source>",
+      "line": 153
+    },
+    {
+      "file": "<source>",
+      "line": 154
+    },
+    {
+      "file": "<source>",
+      "line": 155
+    },
+    {
+      "file": "<source>",
+      "line": 156
+    },
+    {
+      "file": "<source>",
+      "line": 157
+    },
+    {
+      "file": "<source>",
+      "line": 158
+    },
+    {
+      "file": "<source>",
+      "line": 159
+    },
+    {
+      "file": "<source>",
+      "line": 160
+    },
+    {
+      "file": "<source>",
+      "line": 161
+    },
+    {
+      "file": "<source>",
+      "line": 162
+    },
+    {
+      "file": "<source>",
+      "line": 163
+    },
+    {
+      "file": "<source>",
+      "line": 164
+    },
+    {
+      "file": "<source>",
+      "line": 165
+    },
+    {
+      "file": "<source>",
+      "line": 166
+    },
+    {
+      "file": "<source>",
+      "line": 167
+    },
+    {
+      "file": "<source>",
+      "line": 168
+    },
+    {
+      "file": "<source>",
+      "line": 169
+    },
+    {
+      "file": "<source>",
+      "line": 170
+    },
+    {
+      "file": "<source>",
+      "line": 171
+    },
+    {
+      "file": "<source>",
+      "line": 172
+    },
+    {
+      "file": "<source>",
+      "line": 173
+    },
+    {
+      "file": "<source>",
+      "line": 174
+    },
+    {
+      "file": "<source>",
+      "line": 175
+    },
+    {
+      "file": "<source>",
+      "line": 176
+    },
+    {
+      "file": "<source>",
+      "line": 177
+    },
+    {
+      "file": "<source>",
+      "line": 178
+    },
+    {
+      "file": "<source>",
+      "line": 179
+    },
+    {
+      "file": "<source>",
+      "line": 180
+    }
+  ],
+  "paragraphs": [
+    {
+      "name": "__MAIN__",
+      "line": 97,
+      "start": 97,
+      "end": 179,
+      "source": "           DISPLAY 'START OF EXECUTION OF PROGRAM CBCUS01C'.\n           PERFORM 0000-CUSTFILE-OPEN.\n\n           PERFORM UNTIL END-OF-FILE = 'Y'\n               IF  END-OF-FILE = 'N'\n                   PERFORM 1000-CUSTFILE-GET-NEXT\n                   IF  END-OF-FILE = 'N'\n                       DISPLAY CUSTOMER-RECORD \n                   END-IF\n               END-IF\n           END-PERFORM.\n\n           PERFORM 9000-CUSTFILE-CLOSE.\n\n           DISPLAY 'END OF EXECUTION OF PROGRAM CBCUS01C'.\n\n           GOBACK.\n\n      *****************************************************************\n      * I/O ROUTINES TO ACCESS A KSDS, VSAM DATA SET...               *\n      *****************************************************************\n       1000-CUSTFILE-GET-NEXT.\n           READ CUSTFILE-FILE INTO CUSTOMER-RECORD.\n           IF  CUSTFILE-STATUS = '00'\n               MOVE 0 TO APPL-RESULT\n               DISPLAY CUSTOMER-RECORD \n           ELSE\n               IF  CUSTFILE-STATUS = '10'\n                   MOVE 16 TO APPL-RESULT\n               ELSE\n                   MOVE 12 TO APPL-RESULT\n               END-IF\n           END-IF\n           IF  APPL-AOK\n               CONTINUE\n           ELSE\n               IF  APPL-EOF\n                   MOVE 'Y' TO END-OF-FILE\n               ELSE\n                   DISPLAY 'ERROR READING CUSTOMER FILE'\n                   MOVE CUSTFILE-STATUS TO IO-STATUS\n                   PERFORM Z-DISPLAY-IO-STATUS\n                   PERFORM Z-ABEND-PROGRAM\n               END-IF\n           END-IF\n           EXIT.\n      *---------------------------------------------------------------*\n       0000-CUSTFILE-OPEN.\n           MOVE 8 TO APPL-RESULT.\n           OPEN INPUT CUSTFILE-FILE\n           IF  CUSTFILE-STATUS = '00'\n               MOVE 0 TO APPL-RESULT\n           ELSE\n               MOVE 12 TO APPL-RESULT\n           END-IF\n           IF  APPL-AOK\n               CONTINUE\n           ELSE\n               DISPLAY 'ERROR OPENING CUSTFILE'\n               MOVE CUSTFILE-STATUS TO IO-STATUS\n               PERFORM Z-DISPLAY-IO-STATUS\n               PERFORM Z-ABEND-PROGRAM\n           END-IF\n           EXIT.\n      *---------------------------------------------------------------*\n       9000-CUSTFILE-CLOSE.\n           ADD 8 TO ZERO GIVING APPL-RESULT.\n           CLOSE CUSTFILE-FILE\n           IF  CUSTFILE-STATUS = '00'\n               SUBTRACT APPL-RESULT FROM APPL-RESULT\n           ELSE\n               ADD 12 TO ZERO GIVING APPL-RESULT\n           END-IF\n           IF  APPL-AOK\n               CONTINUE\n           ELSE\n               DISPLAY 'ERROR CLOSING CUSTOMER FILE'\n               MOVE CUSTFILE-STATUS TO IO-STATUS\n               PERFORM Z-DISPLAY-IO-STATUS\n               PERFORM Z-ABEND-PROGRAM\n           END-IF\n           EXIT.\n\n",
+      "reads": [
+        "APPL-AOK",
+        "APPL-EOF",
+        "APPL-RESULT",
+        "CUST-ADDR-COUNTRY-CD",
+        "CUST-ADDR-LINE-1",
+        "CUST-ADDR-LINE-2",
+        "CUST-ADDR-LINE-3",
+        "CUST-ADDR-STATE-CD",
+        "CUST-ADDR-ZIP",
+        "CUST-DOB-YYYY-MM-DD",
+        "CUST-EFT-ACCOUNT-ID",
+        "CUST-FICO-CREDIT-SCORE",
+        "CUST-FIRST-NAME",
+        "CUST-GOVT-ISSUED-ID",
+        "CUST-ID",
+        "CUST-LAST-NAME",
+        "CUST-MIDDLE-NAME",
+        "CUST-PHONE-NUM-1",
+        "CUST-PHONE-NUM-2",
+        "CUST-PRI-CARD-HOLDER-IND",
+        "CUST-SSN",
+        "CUSTFILE-STAT1",
+        "CUSTFILE-STAT2",
+        "CUSTFILE-STATUS",
+        "CUSTOMER-RECORD",
+        "END-OF-FILE",
+        "FILLER"
+      ],
+      "writes": [
+        "APPL-RESULT",
+        "CUSTFILE-STAT1",
+        "CUSTFILE-STAT2",
+        "CUSTFILE-STATUS",
+        "END-OF-FILE",
+        "FD-CUST-DATA",
+        "FD-CUST-ID",
+        "FD-CUSTFILE-REC",
+        "IO-STAT1",
+        "IO-STAT2",
+        "IO-STATUS"
+      ],
+      "unsupported": [
+        {
+          "line": 26,
+          "construct": "DECLARATIVE SYNTAX",
+          "paragraph": null,
+          "reason": "Unvalidated pre-DATA declaration."
+        },
+        {
+          "line": 79,
+          "construct": "BINARY",
+          "paragraph": null,
+          "reason": "unsupported usage: BINARY"
+        },
+        {
+          "line": 80,
+          "construct": "GROUP REDEFINES",
+          "paragraph": null,
+          "reason": "Only equal-span elementary overlays are represented."
+        },
+        {
+          "line": 87,
+          "construct": "COMP",
+          "paragraph": null,
+          "reason": "unsupported usage: COMP"
+        },
+        {
+          "line": 92,
+          "construct": "BINARY",
+          "paragraph": null,
+          "reason": "unsupported usage: BINARY"
+        },
+        {
+          "line": 93,
+          "construct": "BINARY",
+          "paragraph": null,
+          "reason": "unsupported usage: BINARY"
+        },
+        {
+          "line": 98,
+          "construct": "PERFORM SYNTAX",
+          "paragraph": "__MAIN__",
+          "reason": "Outside the validated statement grammar."
+        },
+        {
+          "line": 98,
+          "construct": "UNRESOLVED DATA NAME",
+          "paragraph": "__MAIN__",
+          "reason": "Unrecognised operands: CUSTFILE-OPEN"
+        },
+        {
+          "line": 102,
+          "construct": "PERFORM SYNTAX",
+          "paragraph": "__MAIN__",
+          "reason": "Outside the validated statement grammar."
+        },
+        {
+          "line": 102,
+          "construct": "UNRESOLVED DATA NAME",
+          "paragraph": "__MAIN__",
+          "reason": "Unrecognised operands: CUSTFILE-GET-NEXT"
+        },
+        {
+          "line": 109,
+          "construct": "PERFORM SYNTAX",
+          "paragraph": "__MAIN__",
+          "reason": "Outside the validated statement grammar."
+        },
+        {
+          "line": 109,
+          "construct": "UNRESOLVED DATA NAME",
+          "paragraph": "__MAIN__",
+          "reason": "Unrecognised operands: CUSTFILE-CLOSE"
+        },
+        {
+          "line": 118,
+          "construct": "1000",
+          "paragraph": "__MAIN__"
+        },
+        {
+          "line": 119,
+          "construct": "READ SYNTAX",
+          "paragraph": "__MAIN__",
+          "reason": "Outside the validated statement grammar."
+        },
+        {
+          "line": 142,
+          "construct": "EXIT",
+          "paragraph": "__MAIN__"
+        },
+        {
+          "line": 144,
+          "construct": "0000",
+          "paragraph": "__MAIN__"
+        },
+        {
+          "line": 160,
+          "construct": "EXIT",
+          "paragraph": "__MAIN__"
+        },
+        {
+          "line": 162,
+          "construct": "9000",
+          "paragraph": "__MAIN__"
+        },
+        {
+          "line": 178,
+          "construct": "EXIT",
+          "paragraph": "__MAIN__"
+        }
+      ],
+      "supported": false
+    },
+    {
+      "name": "Z-ABEND-PROGRAM",
+      "line": 180,
+      "start": 180,
+      "end": 187,
+      "source": "       Z-ABEND-PROGRAM.\n           DISPLAY 'ABENDING PROGRAM'\n           MOVE 0 TO TIMING\n           MOVE 999 TO ABCODE\n           MOVE 12 TO RETURN-CODE\n           STOP RUN.\n\n      *****************************************************************\n",
+      "reads": [],
+      "writes": [
+        "ABCODE",
+        "RETURN-CODE",
+        "TIMING"
+      ],
+      "unsupported": [
+        {
+          "line": 26,
+          "construct": "DECLARATIVE SYNTAX",
+          "paragraph": null,
+          "reason": "Unvalidated pre-DATA declaration."
+        },
+        {
+          "line": 79,
+          "construct": "BINARY",
+          "paragraph": null,
+          "reason": "unsupported usage: BINARY"
+        },
+        {
+          "line": 80,
+          "construct": "GROUP REDEFINES",
+          "paragraph": null,
+          "reason": "Only equal-span elementary overlays are represented."
+        },
+        {
+          "line": 87,
+          "construct": "COMP",
+          "paragraph": null,
+          "reason": "unsupported usage: COMP"
+        },
+        {
+          "line": 92,
+          "construct": "BINARY",
+          "paragraph": null,
+          "reason": "unsupported usage: BINARY"
+        },
+        {
+          "line": 93,
+          "construct": "BINARY",
+          "paragraph": null,
+          "reason": "unsupported usage: BINARY"
+        }
+      ],
+      "supported": false
+    },
+    {
+      "name": "Z-DISPLAY-IO-STATUS",
+      "line": 188,
+      "start": 188,
+      "end": 205,
+      "source": "       Z-DISPLAY-IO-STATUS.\n           IF  IO-STATUS NOT NUMERIC\n           OR  IO-STAT1 = '9'\n               MOVE IO-STAT1 TO IO-STATUS-04(1:1)\n               MOVE 0        TO TWO-BYTES-BINARY\n               MOVE IO-STAT2 TO TWO-BYTES-RIGHT\n               MOVE TWO-BYTES-BINARY TO IO-STATUS-0403\n               DISPLAY 'FILE STATUS IS: NNNN' IO-STATUS-04 \n           ELSE\n               MOVE '0000' TO IO-STATUS-04\n               MOVE IO-STATUS TO IO-STATUS-04(3:2)\n               DISPLAY 'FILE STATUS IS: NNNN' IO-STATUS-04 \n           END-IF\n           EXIT.\n\n      *\n      * Ver: CardDemo_v2.0-25-gdb72e6b-235 Date: 2025-04-29 11:01:28 CDT\n      *\n",
+      "reads": [
+        "IO-STAT1",
+        "IO-STAT2",
+        "IO-STATUS",
+        "IO-STATUS-04",
+        "IO-STATUS-0401",
+        "IO-STATUS-0403",
+        "TWO-BYTES-BINARY"
+      ],
+      "writes": [
+        "IO-STATUS-04",
+        "IO-STATUS-0401",
+        "IO-STATUS-0403",
+        "TWO-BYTES-BINARY",
+        "TWO-BYTES-RIGHT"
+      ],
+      "unsupported": [
+        {
+          "line": 26,
+          "construct": "DECLARATIVE SYNTAX",
+          "paragraph": null,
+          "reason": "Unvalidated pre-DATA declaration."
+        },
+        {
+          "line": 79,
+          "construct": "BINARY",
+          "paragraph": null,
+          "reason": "unsupported usage: BINARY"
+        },
+        {
+          "line": 80,
+          "construct": "GROUP REDEFINES",
+          "paragraph": null,
+          "reason": "Only equal-span elementary overlays are represented."
+        },
+        {
+          "line": 87,
+          "construct": "COMP",
+          "paragraph": null,
+          "reason": "unsupported usage: COMP"
+        },
+        {
+          "line": 92,
+          "construct": "BINARY",
+          "paragraph": null,
+          "reason": "unsupported usage: BINARY"
+        },
+        {
+          "line": 93,
+          "construct": "BINARY",
+          "paragraph": null,
+          "reason": "unsupported usage: BINARY"
+        },
+        {
+          "line": 189,
+          "construct": "IF SYNTAX",
+          "paragraph": "Z-DISPLAY-IO-STATUS",
+          "reason": "Outside the validated statement grammar."
+        },
+        {
+          "line": 189,
+          "construct": "UNRESOLVED DATA NAME",
+          "paragraph": "Z-DISPLAY-IO-STATUS",
+          "reason": "Unrecognised operands: NUMERIC"
+        },
+        {
+          "line": 190,
+          "construct": "OR",
+          "paragraph": "Z-DISPLAY-IO-STATUS"
+        },
+        {
+          "line": 191,
+          "construct": "LEXICAL SYNTAX",
+          "paragraph": "Z-DISPLAY-IO-STATUS"
+        },
+        {
+          "line": 191,
+          "construct": "MOVE SYNTAX",
+          "paragraph": "Z-DISPLAY-IO-STATUS",
+          "reason": "Outside the validated statement grammar."
+        },
+        {
+          "line": 198,
+          "construct": "LEXICAL SYNTAX",
+          "paragraph": "Z-DISPLAY-IO-STATUS"
+        },
+        {
+          "line": 198,
+          "construct": "MOVE SYNTAX",
+          "paragraph": "Z-DISPLAY-IO-STATUS",
+          "reason": "Outside the validated statement grammar."
+        },
+        {
+          "line": 201,
+          "construct": "EXIT",
+          "paragraph": "Z-DISPLAY-IO-STATUS"
+        }
+      ],
+      "supported": false
+    }
+  ],
+  "hazards": [
+    {
+      "id": "H0001",
+      "kind": "FILE_STATUS",
+      "class": "FILE_STATUS",
+      "line": 34,
+      "line_start": 34,
+      "line_end": 34,
+      "paragraph": null,
+      "reason": "Sequential file status must be checked."
+    },
+    {
+      "id": "H0002",
+      "kind": "DATE",
+      "class": "DATE",
+      "line": 64,
+      "line_start": 64,
+      "line_end": 64,
+      "paragraph": null,
+      "reason": "Date-like field requires calendar and format checks."
+    },
+    {
+      "id": "H0003",
+      "kind": "REDEFINES",
+      "class": "REDEFINES",
+      "line": 80,
+      "line_start": 80,
+      "line_end": 80,
+      "paragraph": null,
+      "reason": "Aliased storage requires shared bytes, not independent Python values."
+    },
+    {
+      "id": "H0004",
+      "kind": "FILE_STATUS",
+      "class": "FILE_STATUS",
+      "line": 119,
+      "line_start": 119,
+      "line_end": 119,
+      "paragraph": "__MAIN__",
+      "reason": "Sequential I/O status and end-of-file/error paths require checks."
+    },
+    {
+      "id": "H0005",
+      "kind": "FILE_STATUS",
+      "class": "FILE_STATUS",
+      "line": 146,
+      "line_start": 146,
+      "line_end": 146,
+      "paragraph": "__MAIN__",
+      "reason": "Sequential I/O status and end-of-file/error paths require checks."
+    },
+    {
+      "id": "H0006",
+      "kind": "SIZE_ERROR",
+      "class": "SIZE_ERROR",
+      "line": 163,
+      "line_start": 163,
+      "line_end": 163,
+      "paragraph": "__MAIN__",
+      "reason": "Arithmetic may overflow; preserve receiver on ON SIZE ERROR."
+    },
+    {
+      "id": "H0007",
+      "kind": "TRUNC",
+      "class": "TRUNC",
+      "line": 163,
+      "line_start": 163,
+      "line_end": 163,
+      "paragraph": "__MAIN__",
+      "reason": "Arithmetic assignment may discard high-order digits or fractional precision."
+    },
+    {
+      "id": "H0008",
+      "kind": "FILE_STATUS",
+      "class": "FILE_STATUS",
+      "line": 164,
+      "line_start": 164,
+      "line_end": 164,
+      "paragraph": "__MAIN__",
+      "reason": "Sequential I/O status and end-of-file/error paths require checks."
+    },
+    {
+      "id": "H0009",
+      "kind": "SIZE_ERROR",
+      "class": "SIZE_ERROR",
+      "line": 166,
+      "line_start": 166,
+      "line_end": 166,
+      "paragraph": "__MAIN__",
+      "reason": "Arithmetic may overflow; preserve receiver on ON SIZE ERROR."
+    },
+    {
+      "id": "H0010",
+      "kind": "TRUNC",
+      "class": "TRUNC",
+      "line": 166,
+      "line_start": 166,
+      "line_end": 166,
+      "paragraph": "__MAIN__",
+      "reason": "Arithmetic assignment may discard high-order digits or fractional precision."
+    },
+    {
+      "id": "H0011",
+      "kind": "SIZE_ERROR",
+      "class": "SIZE_ERROR",
+      "line": 168,
+      "line_start": 168,
+      "line_end": 168,
+      "paragraph": "__MAIN__",
+      "reason": "Arithmetic may overflow; preserve receiver on ON SIZE ERROR."
+    },
+    {
+      "id": "H0012",
+      "kind": "TRUNC",
+      "class": "TRUNC",
+      "line": 168,
+      "line_start": 168,
+      "line_end": 168,
+      "paragraph": "__MAIN__",
+      "reason": "Arithmetic assignment may discard high-order digits or fractional precision."
+    }
+  ],
+  "calls": [
+    {
+      "from": "__MAIN__",
+      "to": "Z-DISPLAY-IO-STATUS",
+      "line": 138
+    },
+    {
+      "from": "__MAIN__",
+      "to": "Z-ABEND-PROGRAM",
+      "line": 139
+    },
+    {
+      "from": "__MAIN__",
+      "to": "Z-DISPLAY-IO-STATUS",
+      "line": 157
+    },
+    {
+      "from": "__MAIN__",
+      "to": "Z-ABEND-PROGRAM",
+      "line": 158
+    },
+    {
+      "from": "__MAIN__",
+      "to": "Z-DISPLAY-IO-STATUS",
+      "line": 175
+    },
+    {
+      "from": "__MAIN__",
+      "to": "Z-ABEND-PROGRAM",
+      "line": 176
+    }
+  ],
+  "unsupported": [
+    {
+      "line": 26,
+      "construct": "DECLARATIVE SYNTAX",
+      "paragraph": null,
+      "reason": "Unvalidated pre-DATA declaration."
+    },
+    {
+      "line": 79,
+      "construct": "BINARY",
+      "paragraph": null,
+      "reason": "unsupported usage: BINARY"
+    },
+    {
+      "line": 80,
+      "construct": "GROUP REDEFINES",
+      "paragraph": null,
+      "reason": "Only equal-span elementary overlays are represented."
+    },
+    {
+      "line": 87,
+      "construct": "COMP",
+      "paragraph": null,
+      "reason": "unsupported usage: COMP"
+    },
+    {
+      "line": 92,
+      "construct": "BINARY",
+      "paragraph": null,
+      "reason": "unsupported usage: BINARY"
+    },
+    {
+      "line": 93,
+      "construct": "BINARY",
+      "paragraph": null,
+      "reason": "unsupported usage: BINARY"
+    },
+    {
+      "line": 98,
+      "construct": "PERFORM SYNTAX",
+      "paragraph": "__MAIN__",
+      "reason": "Outside the validated statement grammar."
+    },
+    {
+      "line": 98,
+      "construct": "UNRESOLVED DATA NAME",
+      "paragraph": "__MAIN__",
+      "reason": "Unrecognised operands: CUSTFILE-OPEN"
+    },
+    {
+      "line": 102,
+      "construct": "PERFORM SYNTAX",
+      "paragraph": "__MAIN__",
+      "reason": "Outside the validated statement grammar."
+    },
+    {
+      "line": 102,
+      "construct": "UNRESOLVED DATA NAME",
+      "paragraph": "__MAIN__",
+      "reason": "Unrecognised operands: CUSTFILE-GET-NEXT"
+    },
+    {
+      "line": 109,
+      "construct": "PERFORM SYNTAX",
+      "paragraph": "__MAIN__",
+      "reason": "Outside the validated statement grammar."
+    },
+    {
+      "line": 109,
+      "construct": "UNRESOLVED DATA NAME",
+      "paragraph": "__MAIN__",
+      "reason": "Unrecognised operands: CUSTFILE-CLOSE"
+    },
+    {
+      "line": 118,
+      "construct": "1000",
+      "paragraph": "__MAIN__"
+    },
+    {
+      "line": 119,
+      "construct": "READ SYNTAX",
+      "paragraph": "__MAIN__",
+      "reason": "Outside the validated statement grammar."
+    },
+    {
+      "line": 142,
+      "construct": "EXIT",
+      "paragraph": "__MAIN__"
+    },
+    {
+      "line": 144,
+      "construct": "0000",
+      "paragraph": "__MAIN__"
+    },
+    {
+      "line": 160,
+      "construct": "EXIT",
+      "paragraph": "__MAIN__"
+    },
+    {
+      "line": 162,
+      "construct": "9000",
+      "paragraph": "__MAIN__"
+    },
+    {
+      "line": 178,
+      "construct": "EXIT",
+      "paragraph": "__MAIN__"
+    },
+    {
+      "line": 189,
+      "construct": "IF SYNTAX",
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "reason": "Outside the validated statement grammar."
+    },
+    {
+      "line": 189,
+      "construct": "UNRESOLVED DATA NAME",
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "reason": "Unrecognised operands: NUMERIC"
+    },
+    {
+      "line": 190,
+      "construct": "OR",
+      "paragraph": "Z-DISPLAY-IO-STATUS"
+    },
+    {
+      "line": 191,
+      "construct": "LEXICAL SYNTAX",
+      "paragraph": "Z-DISPLAY-IO-STATUS"
+    },
+    {
+      "line": 191,
+      "construct": "MOVE SYNTAX",
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "reason": "Outside the validated statement grammar."
+    },
+    {
+      "line": 198,
+      "construct": "LEXICAL SYNTAX",
+      "paragraph": "Z-DISPLAY-IO-STATUS"
+    },
+    {
+      "line": 198,
+      "construct": "MOVE SYNTAX",
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "reason": "Outside the validated statement grammar."
+    },
+    {
+      "line": 201,
+      "construct": "EXIT",
+      "paragraph": "Z-DISPLAY-IO-STATUS"
+    }
+  ],
+  "data": [
+    {
+      "name": "FD-CUST-ID",
+      "line": 40,
+      "level": 5,
+      "pic": "9(09)",
+      "usage": "DISPLAY",
+      "offset": 0,
+      "length": 9,
+      "occurs": 1,
+      "parent": "FD-CUSTFILE-REC",
+      "digits": 9,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "FD-CUST-DATA",
+      "line": 41,
+      "level": 5,
+      "pic": "X(491)",
+      "usage": "DISPLAY",
+      "offset": 9,
+      "length": 491,
+      "occurs": 1,
+      "parent": "FD-CUSTFILE-REC",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-ID",
+      "line": 50,
+      "level": 5,
+      "pic": "9(09)",
+      "usage": "DISPLAY",
+      "offset": 500,
+      "length": 9,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 9,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-FIRST-NAME",
+      "line": 51,
+      "level": 5,
+      "pic": "X(25)",
+      "usage": "DISPLAY",
+      "offset": 509,
+      "length": 25,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-MIDDLE-NAME",
+      "line": 52,
+      "level": 5,
+      "pic": "X(25)",
+      "usage": "DISPLAY",
+      "offset": 534,
+      "length": 25,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-LAST-NAME",
+      "line": 53,
+      "level": 5,
+      "pic": "X(25)",
+      "usage": "DISPLAY",
+      "offset": 559,
+      "length": 25,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-ADDR-LINE-1",
+      "line": 54,
+      "level": 5,
+      "pic": "X(50)",
+      "usage": "DISPLAY",
+      "offset": 584,
+      "length": 50,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-ADDR-LINE-2",
+      "line": 55,
+      "level": 5,
+      "pic": "X(50)",
+      "usage": "DISPLAY",
+      "offset": 634,
+      "length": 50,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-ADDR-LINE-3",
+      "line": 56,
+      "level": 5,
+      "pic": "X(50)",
+      "usage": "DISPLAY",
+      "offset": 684,
+      "length": 50,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-ADDR-STATE-CD",
+      "line": 57,
+      "level": 5,
+      "pic": "X(02)",
+      "usage": "DISPLAY",
+      "offset": 734,
+      "length": 2,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-ADDR-COUNTRY-CD",
+      "line": 58,
+      "level": 5,
+      "pic": "X(03)",
+      "usage": "DISPLAY",
+      "offset": 736,
+      "length": 3,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-ADDR-ZIP",
+      "line": 59,
+      "level": 5,
+      "pic": "X(10)",
+      "usage": "DISPLAY",
+      "offset": 739,
+      "length": 10,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-PHONE-NUM-1",
+      "line": 60,
+      "level": 5,
+      "pic": "X(15)",
+      "usage": "DISPLAY",
+      "offset": 749,
+      "length": 15,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-PHONE-NUM-2",
+      "line": 61,
+      "level": 5,
+      "pic": "X(15)",
+      "usage": "DISPLAY",
+      "offset": 764,
+      "length": 15,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-SSN",
+      "line": 62,
+      "level": 5,
+      "pic": "9(09)",
+      "usage": "DISPLAY",
+      "offset": 779,
+      "length": 9,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 9,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-GOVT-ISSUED-ID",
+      "line": 63,
+      "level": 5,
+      "pic": "X(20)",
+      "usage": "DISPLAY",
+      "offset": 788,
+      "length": 20,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-DOB-YYYY-MM-DD",
+      "line": 64,
+      "level": 5,
+      "pic": "X(10)",
+      "usage": "DISPLAY",
+      "offset": 808,
+      "length": 10,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-EFT-ACCOUNT-ID",
+      "line": 65,
+      "level": 5,
+      "pic": "X(10)",
+      "usage": "DISPLAY",
+      "offset": 818,
+      "length": 10,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-PRI-CARD-HOLDER-IND",
+      "line": 66,
+      "level": 5,
+      "pic": "X(01)",
+      "usage": "DISPLAY",
+      "offset": 828,
+      "length": 1,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUST-FICO-CREDIT-SCORE",
+      "line": 67,
+      "level": 5,
+      "pic": "9(03)",
+      "usage": "DISPLAY",
+      "offset": 829,
+      "length": 3,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 3,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "FILLER",
+      "line": 68,
+      "level": 5,
+      "pic": "X(168)",
+      "usage": "DISPLAY",
+      "offset": 832,
+      "length": 168,
+      "occurs": 1,
+      "parent": "CUSTOMER-RECORD",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUSTFILE-STAT1",
+      "line": 73,
+      "level": 5,
+      "pic": "X",
+      "usage": "DISPLAY",
+      "offset": 1000,
+      "length": 1,
+      "occurs": 1,
+      "parent": "CUSTFILE-STATUS",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "CUSTFILE-STAT2",
+      "line": 74,
+      "level": 5,
+      "pic": "X",
+      "usage": "DISPLAY",
+      "offset": 1001,
+      "length": 1,
+      "occurs": 1,
+      "parent": "CUSTFILE-STATUS",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "IO-STAT1",
+      "line": 77,
+      "level": 5,
+      "pic": "X",
+      "usage": "DISPLAY",
+      "offset": 1002,
+      "length": 1,
+      "occurs": 1,
+      "parent": "IO-STATUS",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "IO-STAT2",
+      "line": 78,
+      "level": 5,
+      "pic": "X",
+      "usage": "DISPLAY",
+      "offset": 1003,
+      "length": 1,
+      "occurs": 1,
+      "parent": "IO-STATUS",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "TWO-BYTES-BINARY",
+      "line": 79,
+      "level": 1,
+      "pic": "9(4)",
+      "usage": "BINARY",
+      "offset": 1004,
+      "length": null,
+      "occurs": 1,
+      "parent": null,
+      "dimensions": []
+    },
+    {
+      "name": "TWO-BYTES-LEFT",
+      "line": 81,
+      "level": 5,
+      "pic": "X",
+      "usage": "DISPLAY",
+      "offset": null,
+      "length": 1,
+      "occurs": 1,
+      "parent": "TWO-BYTES-ALPHA",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "TWO-BYTES-RIGHT",
+      "line": 82,
+      "level": 5,
+      "pic": "X",
+      "usage": "DISPLAY",
+      "offset": null,
+      "length": 1,
+      "occurs": 1,
+      "parent": "TWO-BYTES-ALPHA",
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "IO-STATUS-0401",
+      "line": 84,
+      "level": 5,
+      "pic": "9",
+      "usage": "DISPLAY",
+      "offset": null,
+      "length": 1,
+      "occurs": 1,
+      "parent": "IO-STATUS-04",
+      "digits": 1,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "IO-STATUS-0403",
+      "line": 85,
+      "level": 5,
+      "pic": "999",
+      "usage": "DISPLAY",
+      "offset": null,
+      "length": 3,
+      "occurs": 1,
+      "parent": "IO-STATUS-04",
+      "digits": 3,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "APPL-RESULT",
+      "line": 87,
+      "level": 1,
+      "pic": "S9(9)",
+      "usage": "COMP",
+      "offset": null,
+      "length": null,
+      "occurs": 1,
+      "parent": null,
+      "dimensions": []
+    },
+    {
+      "name": "END-OF-FILE",
+      "line": 91,
+      "level": 1,
+      "pic": "X(01)",
+      "usage": "DISPLAY",
+      "offset": null,
+      "length": 1,
+      "occurs": 1,
+      "parent": null,
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "ABCODE",
+      "line": 92,
+      "level": 1,
+      "pic": "S9(9)",
+      "usage": "BINARY",
+      "offset": null,
+      "length": null,
+      "occurs": 1,
+      "parent": null,
+      "dimensions": []
+    },
+    {
+      "name": "TIMING",
+      "line": 93,
+      "level": 1,
+      "pic": "S9(9)",
+      "usage": "BINARY",
+      "offset": null,
+      "length": null,
+      "occurs": 1,
+      "parent": null,
+      "dimensions": []
+    }
+  ],
+  "data_tree": [
+    {
+      "name": "FD-CUSTFILE-REC",
+      "line": 39,
+      "level": 1,
+      "pic": null,
+      "usage": "DISPLAY",
+      "offset": 0,
+      "length": 500,
+      "occurs": 1,
+      "parent": null,
+      "children": [
+        {
+          "name": "FD-CUST-ID",
+          "line": 40,
+          "level": 5,
+          "pic": "9(09)",
+          "usage": "DISPLAY",
+          "offset": 0,
+          "length": 9,
+          "occurs": 1,
+          "parent": "FD-CUSTFILE-REC",
+          "children": [],
+          "digits": 9,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "FD-CUST-DATA",
+          "line": 41,
+          "level": 5,
+          "pic": "X(491)",
+          "usage": "DISPLAY",
+          "offset": 9,
+          "length": 491,
+          "occurs": 1,
+          "parent": "FD-CUSTFILE-REC",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        }
+      ],
+      "dimensions": []
+    },
+    {
+      "name": "CUSTOMER-RECORD",
+      "line": 49,
+      "level": 1,
+      "pic": null,
+      "usage": "DISPLAY",
+      "offset": 500,
+      "length": 500,
+      "occurs": 1,
+      "parent": null,
+      "children": [
+        {
+          "name": "CUST-ID",
+          "line": 50,
+          "level": 5,
+          "pic": "9(09)",
+          "usage": "DISPLAY",
+          "offset": 500,
+          "length": 9,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 9,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-FIRST-NAME",
+          "line": 51,
+          "level": 5,
+          "pic": "X(25)",
+          "usage": "DISPLAY",
+          "offset": 509,
+          "length": 25,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-MIDDLE-NAME",
+          "line": 52,
+          "level": 5,
+          "pic": "X(25)",
+          "usage": "DISPLAY",
+          "offset": 534,
+          "length": 25,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-LAST-NAME",
+          "line": 53,
+          "level": 5,
+          "pic": "X(25)",
+          "usage": "DISPLAY",
+          "offset": 559,
+          "length": 25,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-ADDR-LINE-1",
+          "line": 54,
+          "level": 5,
+          "pic": "X(50)",
+          "usage": "DISPLAY",
+          "offset": 584,
+          "length": 50,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-ADDR-LINE-2",
+          "line": 55,
+          "level": 5,
+          "pic": "X(50)",
+          "usage": "DISPLAY",
+          "offset": 634,
+          "length": 50,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-ADDR-LINE-3",
+          "line": 56,
+          "level": 5,
+          "pic": "X(50)",
+          "usage": "DISPLAY",
+          "offset": 684,
+          "length": 50,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-ADDR-STATE-CD",
+          "line": 57,
+          "level": 5,
+          "pic": "X(02)",
+          "usage": "DISPLAY",
+          "offset": 734,
+          "length": 2,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-ADDR-COUNTRY-CD",
+          "line": 58,
+          "level": 5,
+          "pic": "X(03)",
+          "usage": "DISPLAY",
+          "offset": 736,
+          "length": 3,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-ADDR-ZIP",
+          "line": 59,
+          "level": 5,
+          "pic": "X(10)",
+          "usage": "DISPLAY",
+          "offset": 739,
+          "length": 10,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-PHONE-NUM-1",
+          "line": 60,
+          "level": 5,
+          "pic": "X(15)",
+          "usage": "DISPLAY",
+          "offset": 749,
+          "length": 15,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-PHONE-NUM-2",
+          "line": 61,
+          "level": 5,
+          "pic": "X(15)",
+          "usage": "DISPLAY",
+          "offset": 764,
+          "length": 15,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-SSN",
+          "line": 62,
+          "level": 5,
+          "pic": "9(09)",
+          "usage": "DISPLAY",
+          "offset": 779,
+          "length": 9,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 9,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-GOVT-ISSUED-ID",
+          "line": 63,
+          "level": 5,
+          "pic": "X(20)",
+          "usage": "DISPLAY",
+          "offset": 788,
+          "length": 20,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-DOB-YYYY-MM-DD",
+          "line": 64,
+          "level": 5,
+          "pic": "X(10)",
+          "usage": "DISPLAY",
+          "offset": 808,
+          "length": 10,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-EFT-ACCOUNT-ID",
+          "line": 65,
+          "level": 5,
+          "pic": "X(10)",
+          "usage": "DISPLAY",
+          "offset": 818,
+          "length": 10,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-PRI-CARD-HOLDER-IND",
+          "line": 66,
+          "level": 5,
+          "pic": "X(01)",
+          "usage": "DISPLAY",
+          "offset": 828,
+          "length": 1,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUST-FICO-CREDIT-SCORE",
+          "line": 67,
+          "level": 5,
+          "pic": "9(03)",
+          "usage": "DISPLAY",
+          "offset": 829,
+          "length": 3,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 3,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "FILLER",
+          "line": 68,
+          "level": 5,
+          "pic": "X(168)",
+          "usage": "DISPLAY",
+          "offset": 832,
+          "length": 168,
+          "occurs": 1,
+          "parent": "CUSTOMER-RECORD",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        }
+      ],
+      "dimensions": []
+    },
+    {
+      "name": "CUSTFILE-STATUS",
+      "line": 72,
+      "level": 1,
+      "pic": null,
+      "usage": "DISPLAY",
+      "offset": 1000,
+      "length": 2,
+      "occurs": 1,
+      "parent": null,
+      "children": [
+        {
+          "name": "CUSTFILE-STAT1",
+          "line": 73,
+          "level": 5,
+          "pic": "X",
+          "usage": "DISPLAY",
+          "offset": 1000,
+          "length": 1,
+          "occurs": 1,
+          "parent": "CUSTFILE-STATUS",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "CUSTFILE-STAT2",
+          "line": 74,
+          "level": 5,
+          "pic": "X",
+          "usage": "DISPLAY",
+          "offset": 1001,
+          "length": 1,
+          "occurs": 1,
+          "parent": "CUSTFILE-STATUS",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        }
+      ],
+      "dimensions": []
+    },
+    {
+      "name": "IO-STATUS",
+      "line": 76,
+      "level": 1,
+      "pic": null,
+      "usage": "DISPLAY",
+      "offset": 1002,
+      "length": 2,
+      "occurs": 1,
+      "parent": null,
+      "children": [
+        {
+          "name": "IO-STAT1",
+          "line": 77,
+          "level": 5,
+          "pic": "X",
+          "usage": "DISPLAY",
+          "offset": 1002,
+          "length": 1,
+          "occurs": 1,
+          "parent": "IO-STATUS",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "IO-STAT2",
+          "line": 78,
+          "level": 5,
+          "pic": "X",
+          "usage": "DISPLAY",
+          "offset": 1003,
+          "length": 1,
+          "occurs": 1,
+          "parent": "IO-STATUS",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        }
+      ],
+      "dimensions": []
+    },
+    {
+      "name": "TWO-BYTES-BINARY",
+      "line": 79,
+      "level": 1,
+      "pic": "9(4)",
+      "usage": "BINARY",
+      "offset": 1004,
+      "length": null,
+      "occurs": 1,
+      "parent": null,
+      "children": [],
+      "dimensions": []
+    },
+    {
+      "name": "TWO-BYTES-ALPHA",
+      "line": 80,
+      "level": 1,
+      "pic": null,
+      "usage": "BINARY",
+      "offset": null,
+      "length": null,
+      "occurs": 1,
+      "parent": null,
+      "children": [
+        {
+          "name": "TWO-BYTES-LEFT",
+          "line": 81,
+          "level": 5,
+          "pic": "X",
+          "usage": "DISPLAY",
+          "offset": null,
+          "length": 1,
+          "occurs": 1,
+          "parent": "TWO-BYTES-ALPHA",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "TWO-BYTES-RIGHT",
+          "line": 82,
+          "level": 5,
+          "pic": "X",
+          "usage": "DISPLAY",
+          "offset": null,
+          "length": 1,
+          "occurs": 1,
+          "parent": "TWO-BYTES-ALPHA",
+          "children": [],
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        }
+      ],
+      "dimensions": []
+    },
+    {
+      "name": "IO-STATUS-04",
+      "line": 83,
+      "level": 1,
+      "pic": null,
+      "usage": "DISPLAY",
+      "offset": null,
+      "length": null,
+      "occurs": 1,
+      "parent": null,
+      "children": [
+        {
+          "name": "IO-STATUS-0401",
+          "line": 84,
+          "level": 5,
+          "pic": "9",
+          "usage": "DISPLAY",
+          "offset": null,
+          "length": 1,
+          "occurs": 1,
+          "parent": "IO-STATUS-04",
+          "children": [],
+          "digits": 1,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "IO-STATUS-0403",
+          "line": 85,
+          "level": 5,
+          "pic": "999",
+          "usage": "DISPLAY",
+          "offset": null,
+          "length": 3,
+          "occurs": 1,
+          "parent": "IO-STATUS-04",
+          "children": [],
+          "digits": 3,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        }
+      ],
+      "dimensions": []
+    },
+    {
+      "name": "APPL-RESULT",
+      "line": 87,
+      "level": 1,
+      "pic": "S9(9)",
+      "usage": "COMP",
+      "offset": null,
+      "length": null,
+      "occurs": 1,
+      "parent": null,
+      "children": [],
+      "dimensions": []
+    },
+    {
+      "name": "END-OF-FILE",
+      "line": 91,
+      "level": 1,
+      "pic": "X(01)",
+      "usage": "DISPLAY",
+      "offset": null,
+      "length": 1,
+      "occurs": 1,
+      "parent": null,
+      "children": [],
+      "digits": 0,
+      "scale": 0,
+      "signed": false,
+      "dimensions": []
+    },
+    {
+      "name": "ABCODE",
+      "line": 92,
+      "level": 1,
+      "pic": "S9(9)",
+      "usage": "BINARY",
+      "offset": null,
+      "length": null,
+      "occurs": 1,
+      "parent": null,
+      "children": [],
+      "dimensions": []
+    },
+    {
+      "name": "TIMING",
+      "line": 93,
+      "level": 1,
+      "pic": "S9(9)",
+      "usage": "BINARY",
+      "offset": null,
+      "length": null,
+      "occurs": 1,
+      "parent": null,
+      "children": [],
+      "dimensions": []
+    }
+  ],
+  "conditions": [
+    {
+      "name": "APPL-AOK",
+      "line": 88,
+      "parent": "APPL-RESULT",
+      "value": "VALUE 0"
+    },
+    {
+      "name": "APPL-EOF",
+      "line": 89,
+      "parent": "APPL-RESULT",
+      "value": "VALUE 16"
+    }
+  ],
+  "fallthrough": [
+    {
+      "from": "__MAIN__",
+      "to": "Z-ABEND-PROGRAM",
+      "line": 179
+    }
+  ],
+  "ast": [
+    {
+      "verb": "DISPLAY",
+      "line": 97,
+      "line_end": 97,
+      "paragraph": "__MAIN__",
+      "source": "DISPLAY 'START OF EXECUTION OF PROGRAM CBCUS01C'",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "PERFORM",
+      "line": 98,
+      "line_end": 98,
+      "paragraph": "__MAIN__",
+      "source": "PERFORM 0000 - CUSTFILE-OPEN",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "PERFORM",
+      "line": 100,
+      "line_end": 100,
+      "paragraph": "__MAIN__",
+      "source": "PERFORM UNTIL END-OF-FILE = 'Y'",
+      "reads": [
+        "END-OF-FILE"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "IF",
+      "line": 101,
+      "line_end": 101,
+      "paragraph": "__MAIN__",
+      "source": "IF END-OF-FILE = 'N'",
+      "reads": [
+        "END-OF-FILE"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "PERFORM",
+      "line": 102,
+      "line_end": 102,
+      "paragraph": "__MAIN__",
+      "source": "PERFORM 1000 - CUSTFILE-GET-NEXT",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "IF",
+      "line": 103,
+      "line_end": 103,
+      "paragraph": "__MAIN__",
+      "source": "IF END-OF-FILE = 'N'",
+      "reads": [
+        "END-OF-FILE"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "DISPLAY",
+      "line": 104,
+      "line_end": 104,
+      "paragraph": "__MAIN__",
+      "source": "DISPLAY CUSTOMER-RECORD",
+      "reads": [
+        "CUST-ADDR-COUNTRY-CD",
+        "CUST-ADDR-LINE-1",
+        "CUST-ADDR-LINE-2",
+        "CUST-ADDR-LINE-3",
+        "CUST-ADDR-STATE-CD",
+        "CUST-ADDR-ZIP",
+        "CUST-DOB-YYYY-MM-DD",
+        "CUST-EFT-ACCOUNT-ID",
+        "CUST-FICO-CREDIT-SCORE",
+        "CUST-FIRST-NAME",
+        "CUST-GOVT-ISSUED-ID",
+        "CUST-ID",
+        "CUST-LAST-NAME",
+        "CUST-MIDDLE-NAME",
+        "CUST-PHONE-NUM-1",
+        "CUST-PHONE-NUM-2",
+        "CUST-PRI-CARD-HOLDER-IND",
+        "CUST-SSN",
+        "CUSTOMER-RECORD",
+        "FILLER"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "END-IF",
+      "line": 105,
+      "line_end": 105,
+      "paragraph": "__MAIN__",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "END-IF",
+      "line": 106,
+      "line_end": 106,
+      "paragraph": "__MAIN__",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "END-PERFORM",
+      "line": 107,
+      "line_end": 107,
+      "paragraph": "__MAIN__",
+      "source": "END-PERFORM",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "PERFORM",
+      "line": 109,
+      "line_end": 109,
+      "paragraph": "__MAIN__",
+      "source": "PERFORM 9000 - CUSTFILE-CLOSE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "DISPLAY",
+      "line": 111,
+      "line_end": 111,
+      "paragraph": "__MAIN__",
+      "source": "DISPLAY 'END OF EXECUTION OF PROGRAM CBCUS01C'",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "GOBACK",
+      "line": 113,
+      "line_end": 113,
+      "paragraph": "__MAIN__",
+      "source": "GOBACK",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "1000",
+      "line": 118,
+      "line_end": 118,
+      "paragraph": "__MAIN__",
+      "source": "1000 - CUSTFILE-GET-NEXT",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "READ",
+      "line": 119,
+      "line_end": 119,
+      "paragraph": "__MAIN__",
+      "source": "READ CUSTFILE-FILE INTO CUSTOMER-RECORD",
+      "reads": [],
+      "writes": [
+        "CUSTFILE-STAT1",
+        "CUSTFILE-STAT2",
+        "CUSTFILE-STATUS",
+        "FD-CUST-DATA",
+        "FD-CUST-ID",
+        "FD-CUSTFILE-REC"
+      ]
+    },
+    {
+      "verb": "IF",
+      "line": 120,
+      "line_end": 120,
+      "paragraph": "__MAIN__",
+      "source": "IF CUSTFILE-STATUS = '00'",
+      "reads": [
+        "CUSTFILE-STAT1",
+        "CUSTFILE-STAT2",
+        "CUSTFILE-STATUS"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 121,
+      "line_end": 121,
+      "paragraph": "__MAIN__",
+      "source": "MOVE 0 TO APPL-RESULT",
+      "reads": [],
+      "writes": [
+        "APPL-RESULT"
+      ]
+    },
+    {
+      "verb": "DISPLAY",
+      "line": 122,
+      "line_end": 122,
+      "paragraph": "__MAIN__",
+      "source": "DISPLAY CUSTOMER-RECORD",
+      "reads": [
+        "CUST-ADDR-COUNTRY-CD",
+        "CUST-ADDR-LINE-1",
+        "CUST-ADDR-LINE-2",
+        "CUST-ADDR-LINE-3",
+        "CUST-ADDR-STATE-CD",
+        "CUST-ADDR-ZIP",
+        "CUST-DOB-YYYY-MM-DD",
+        "CUST-EFT-ACCOUNT-ID",
+        "CUST-FICO-CREDIT-SCORE",
+        "CUST-FIRST-NAME",
+        "CUST-GOVT-ISSUED-ID",
+        "CUST-ID",
+        "CUST-LAST-NAME",
+        "CUST-MIDDLE-NAME",
+        "CUST-PHONE-NUM-1",
+        "CUST-PHONE-NUM-2",
+        "CUST-PRI-CARD-HOLDER-IND",
+        "CUST-SSN",
+        "CUSTOMER-RECORD",
+        "FILLER"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "ELSE",
+      "line": 123,
+      "line_end": 123,
+      "paragraph": "__MAIN__",
+      "source": "ELSE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "IF",
+      "line": 124,
+      "line_end": 124,
+      "paragraph": "__MAIN__",
+      "source": "IF CUSTFILE-STATUS = '10'",
+      "reads": [
+        "CUSTFILE-STAT1",
+        "CUSTFILE-STAT2",
+        "CUSTFILE-STATUS"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 125,
+      "line_end": 125,
+      "paragraph": "__MAIN__",
+      "source": "MOVE 16 TO APPL-RESULT",
+      "reads": [],
+      "writes": [
+        "APPL-RESULT"
+      ]
+    },
+    {
+      "verb": "ELSE",
+      "line": 126,
+      "line_end": 126,
+      "paragraph": "__MAIN__",
+      "source": "ELSE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 127,
+      "line_end": 127,
+      "paragraph": "__MAIN__",
+      "source": "MOVE 12 TO APPL-RESULT",
+      "reads": [],
+      "writes": [
+        "APPL-RESULT"
+      ]
+    },
+    {
+      "verb": "END-IF",
+      "line": 128,
+      "line_end": 128,
+      "paragraph": "__MAIN__",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "END-IF",
+      "line": 129,
+      "line_end": 129,
+      "paragraph": "__MAIN__",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "IF",
+      "line": 130,
+      "line_end": 130,
+      "paragraph": "__MAIN__",
+      "source": "IF APPL-AOK",
+      "reads": [
+        "APPL-AOK",
+        "APPL-RESULT"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "CONTINUE",
+      "line": 131,
+      "line_end": 131,
+      "paragraph": "__MAIN__",
+      "source": "CONTINUE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "ELSE",
+      "line": 132,
+      "line_end": 132,
+      "paragraph": "__MAIN__",
+      "source": "ELSE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "IF",
+      "line": 133,
+      "line_end": 133,
+      "paragraph": "__MAIN__",
+      "source": "IF APPL-EOF",
+      "reads": [
+        "APPL-EOF",
+        "APPL-RESULT"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 134,
+      "line_end": 134,
+      "paragraph": "__MAIN__",
+      "source": "MOVE 'Y' TO END-OF-FILE",
+      "reads": [],
+      "writes": [
+        "END-OF-FILE"
+      ]
+    },
+    {
+      "verb": "ELSE",
+      "line": 135,
+      "line_end": 135,
+      "paragraph": "__MAIN__",
+      "source": "ELSE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "DISPLAY",
+      "line": 136,
+      "line_end": 136,
+      "paragraph": "__MAIN__",
+      "source": "DISPLAY 'ERROR READING CUSTOMER FILE'",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 137,
+      "line_end": 137,
+      "paragraph": "__MAIN__",
+      "source": "MOVE CUSTFILE-STATUS TO IO-STATUS",
+      "reads": [
+        "CUSTFILE-STAT1",
+        "CUSTFILE-STAT2",
+        "CUSTFILE-STATUS"
+      ],
+      "writes": [
+        "IO-STAT1",
+        "IO-STAT2",
+        "IO-STATUS"
+      ]
+    },
+    {
+      "verb": "PERFORM",
+      "line": 138,
+      "line_end": 138,
+      "paragraph": "__MAIN__",
+      "source": "PERFORM Z-DISPLAY-IO-STATUS",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "PERFORM",
+      "line": 139,
+      "line_end": 139,
+      "paragraph": "__MAIN__",
+      "source": "PERFORM Z-ABEND-PROGRAM",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "END-IF",
+      "line": 140,
+      "line_end": 140,
+      "paragraph": "__MAIN__",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "END-IF",
+      "line": 141,
+      "line_end": 141,
+      "paragraph": "__MAIN__",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "EXIT",
+      "line": 142,
+      "line_end": 142,
+      "paragraph": "__MAIN__",
+      "source": "EXIT",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "0000",
+      "line": 144,
+      "line_end": 144,
+      "paragraph": "__MAIN__",
+      "source": "0000 - CUSTFILE-OPEN",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 145,
+      "line_end": 145,
+      "paragraph": "__MAIN__",
+      "source": "MOVE 8 TO APPL-RESULT",
+      "reads": [],
+      "writes": [
+        "APPL-RESULT"
+      ]
+    },
+    {
+      "verb": "OPEN",
+      "line": 146,
+      "line_end": 146,
+      "paragraph": "__MAIN__",
+      "source": "OPEN INPUT CUSTFILE-FILE",
+      "reads": [],
+      "writes": [
+        "CUSTFILE-STAT1",
+        "CUSTFILE-STAT2",
+        "CUSTFILE-STATUS"
+      ]
+    },
+    {
+      "verb": "IF",
+      "line": 147,
+      "line_end": 147,
+      "paragraph": "__MAIN__",
+      "source": "IF CUSTFILE-STATUS = '00'",
+      "reads": [
+        "CUSTFILE-STAT1",
+        "CUSTFILE-STAT2",
+        "CUSTFILE-STATUS"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 148,
+      "line_end": 148,
+      "paragraph": "__MAIN__",
+      "source": "MOVE 0 TO APPL-RESULT",
+      "reads": [],
+      "writes": [
+        "APPL-RESULT"
+      ]
+    },
+    {
+      "verb": "ELSE",
+      "line": 149,
+      "line_end": 149,
+      "paragraph": "__MAIN__",
+      "source": "ELSE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 150,
+      "line_end": 150,
+      "paragraph": "__MAIN__",
+      "source": "MOVE 12 TO APPL-RESULT",
+      "reads": [],
+      "writes": [
+        "APPL-RESULT"
+      ]
+    },
+    {
+      "verb": "END-IF",
+      "line": 151,
+      "line_end": 151,
+      "paragraph": "__MAIN__",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "IF",
+      "line": 152,
+      "line_end": 152,
+      "paragraph": "__MAIN__",
+      "source": "IF APPL-AOK",
+      "reads": [
+        "APPL-AOK",
+        "APPL-RESULT"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "CONTINUE",
+      "line": 153,
+      "line_end": 153,
+      "paragraph": "__MAIN__",
+      "source": "CONTINUE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "ELSE",
+      "line": 154,
+      "line_end": 154,
+      "paragraph": "__MAIN__",
+      "source": "ELSE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "DISPLAY",
+      "line": 155,
+      "line_end": 155,
+      "paragraph": "__MAIN__",
+      "source": "DISPLAY 'ERROR OPENING CUSTFILE'",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 156,
+      "line_end": 156,
+      "paragraph": "__MAIN__",
+      "source": "MOVE CUSTFILE-STATUS TO IO-STATUS",
+      "reads": [
+        "CUSTFILE-STAT1",
+        "CUSTFILE-STAT2",
+        "CUSTFILE-STATUS"
+      ],
+      "writes": [
+        "IO-STAT1",
+        "IO-STAT2",
+        "IO-STATUS"
+      ]
+    },
+    {
+      "verb": "PERFORM",
+      "line": 157,
+      "line_end": 157,
+      "paragraph": "__MAIN__",
+      "source": "PERFORM Z-DISPLAY-IO-STATUS",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "PERFORM",
+      "line": 158,
+      "line_end": 158,
+      "paragraph": "__MAIN__",
+      "source": "PERFORM Z-ABEND-PROGRAM",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "END-IF",
+      "line": 159,
+      "line_end": 159,
+      "paragraph": "__MAIN__",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "EXIT",
+      "line": 160,
+      "line_end": 160,
+      "paragraph": "__MAIN__",
+      "source": "EXIT",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "9000",
+      "line": 162,
+      "line_end": 162,
+      "paragraph": "__MAIN__",
+      "source": "9000 - CUSTFILE-CLOSE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "ADD",
+      "line": 163,
+      "line_end": 163,
+      "paragraph": "__MAIN__",
+      "source": "ADD 8 TO ZERO GIVING APPL-RESULT",
+      "reads": [],
+      "writes": [
+        "APPL-RESULT"
+      ]
+    },
+    {
+      "verb": "CLOSE",
+      "line": 164,
+      "line_end": 164,
+      "paragraph": "__MAIN__",
+      "source": "CLOSE CUSTFILE-FILE",
+      "reads": [],
+      "writes": [
+        "CUSTFILE-STAT1",
+        "CUSTFILE-STAT2",
+        "CUSTFILE-STATUS"
+      ]
+    },
+    {
+      "verb": "IF",
+      "line": 165,
+      "line_end": 165,
+      "paragraph": "__MAIN__",
+      "source": "IF CUSTFILE-STATUS = '00'",
+      "reads": [
+        "CUSTFILE-STAT1",
+        "CUSTFILE-STAT2",
+        "CUSTFILE-STATUS"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "SUBTRACT",
+      "line": 166,
+      "line_end": 166,
+      "paragraph": "__MAIN__",
+      "source": "SUBTRACT APPL-RESULT FROM APPL-RESULT",
+      "reads": [
+        "APPL-RESULT"
+      ],
+      "writes": [
+        "APPL-RESULT"
+      ]
+    },
+    {
+      "verb": "ELSE",
+      "line": 167,
+      "line_end": 167,
+      "paragraph": "__MAIN__",
+      "source": "ELSE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "ADD",
+      "line": 168,
+      "line_end": 168,
+      "paragraph": "__MAIN__",
+      "source": "ADD 12 TO ZERO GIVING APPL-RESULT",
+      "reads": [],
+      "writes": [
+        "APPL-RESULT"
+      ]
+    },
+    {
+      "verb": "END-IF",
+      "line": 169,
+      "line_end": 169,
+      "paragraph": "__MAIN__",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "IF",
+      "line": 170,
+      "line_end": 170,
+      "paragraph": "__MAIN__",
+      "source": "IF APPL-AOK",
+      "reads": [
+        "APPL-AOK",
+        "APPL-RESULT"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "CONTINUE",
+      "line": 171,
+      "line_end": 171,
+      "paragraph": "__MAIN__",
+      "source": "CONTINUE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "ELSE",
+      "line": 172,
+      "line_end": 172,
+      "paragraph": "__MAIN__",
+      "source": "ELSE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "DISPLAY",
+      "line": 173,
+      "line_end": 173,
+      "paragraph": "__MAIN__",
+      "source": "DISPLAY 'ERROR CLOSING CUSTOMER FILE'",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 174,
+      "line_end": 174,
+      "paragraph": "__MAIN__",
+      "source": "MOVE CUSTFILE-STATUS TO IO-STATUS",
+      "reads": [
+        "CUSTFILE-STAT1",
+        "CUSTFILE-STAT2",
+        "CUSTFILE-STATUS"
+      ],
+      "writes": [
+        "IO-STAT1",
+        "IO-STAT2",
+        "IO-STATUS"
+      ]
+    },
+    {
+      "verb": "PERFORM",
+      "line": 175,
+      "line_end": 175,
+      "paragraph": "__MAIN__",
+      "source": "PERFORM Z-DISPLAY-IO-STATUS",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "PERFORM",
+      "line": 176,
+      "line_end": 176,
+      "paragraph": "__MAIN__",
+      "source": "PERFORM Z-ABEND-PROGRAM",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "END-IF",
+      "line": 177,
+      "line_end": 177,
+      "paragraph": "__MAIN__",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "EXIT",
+      "line": 178,
+      "line_end": 178,
+      "paragraph": "__MAIN__",
+      "source": "EXIT",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "DISPLAY",
+      "line": 181,
+      "line_end": 181,
+      "paragraph": "Z-ABEND-PROGRAM",
+      "source": "DISPLAY 'ABENDING PROGRAM'",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 182,
+      "line_end": 182,
+      "paragraph": "Z-ABEND-PROGRAM",
+      "source": "MOVE 0 TO TIMING",
+      "reads": [],
+      "writes": [
+        "TIMING"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 183,
+      "line_end": 183,
+      "paragraph": "Z-ABEND-PROGRAM",
+      "source": "MOVE 999 TO ABCODE",
+      "reads": [],
+      "writes": [
+        "ABCODE"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 184,
+      "line_end": 184,
+      "paragraph": "Z-ABEND-PROGRAM",
+      "source": "MOVE 12 TO RETURN-CODE",
+      "reads": [],
+      "writes": [
+        "RETURN-CODE"
+      ]
+    },
+    {
+      "verb": "STOP",
+      "line": 185,
+      "line_end": 185,
+      "paragraph": "Z-ABEND-PROGRAM",
+      "source": "STOP RUN",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "IF",
+      "line": 189,
+      "line_end": 189,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "IF IO-STATUS NOT NUMERIC",
+      "reads": [
+        "IO-STAT1",
+        "IO-STAT2",
+        "IO-STATUS"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "OR",
+      "line": 190,
+      "line_end": 190,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "OR IO-STAT1 = '9'",
+      "reads": [
+        "IO-STAT1"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 191,
+      "line_end": 191,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "MOVE IO-STAT1 TO IO-STATUS-04 ( 1 1 )",
+      "reads": [
+        "IO-STAT1"
+      ],
+      "writes": [
+        "IO-STATUS-04",
+        "IO-STATUS-0401",
+        "IO-STATUS-0403"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 192,
+      "line_end": 192,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "MOVE 0 TO TWO-BYTES-BINARY",
+      "reads": [],
+      "writes": [
+        "TWO-BYTES-BINARY"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 193,
+      "line_end": 193,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "MOVE IO-STAT2 TO TWO-BYTES-RIGHT",
+      "reads": [
+        "IO-STAT2"
+      ],
+      "writes": [
+        "TWO-BYTES-RIGHT"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 194,
+      "line_end": 194,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "MOVE TWO-BYTES-BINARY TO IO-STATUS-0403",
+      "reads": [
+        "TWO-BYTES-BINARY"
+      ],
+      "writes": [
+        "IO-STATUS-0403"
+      ]
+    },
+    {
+      "verb": "DISPLAY",
+      "line": 195,
+      "line_end": 195,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "DISPLAY 'FILE STATUS IS: NNNN' IO-STATUS-04",
+      "reads": [
+        "IO-STATUS-04",
+        "IO-STATUS-0401",
+        "IO-STATUS-0403"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "ELSE",
+      "line": 196,
+      "line_end": 196,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "ELSE",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "MOVE",
+      "line": 197,
+      "line_end": 197,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "MOVE '0000' TO IO-STATUS-04",
+      "reads": [],
+      "writes": [
+        "IO-STATUS-04",
+        "IO-STATUS-0401",
+        "IO-STATUS-0403"
+      ]
+    },
+    {
+      "verb": "MOVE",
+      "line": 198,
+      "line_end": 198,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "MOVE IO-STATUS TO IO-STATUS-04 ( 3 2 )",
+      "reads": [
+        "IO-STAT1",
+        "IO-STAT2",
+        "IO-STATUS"
+      ],
+      "writes": [
+        "IO-STATUS-04",
+        "IO-STATUS-0401",
+        "IO-STATUS-0403"
+      ]
+    },
+    {
+      "verb": "DISPLAY",
+      "line": 199,
+      "line_end": 199,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "DISPLAY 'FILE STATUS IS: NNNN' IO-STATUS-04",
+      "reads": [
+        "IO-STATUS-04",
+        "IO-STATUS-0401",
+        "IO-STATUS-0403"
+      ],
+      "writes": []
+    },
+    {
+      "verb": "END-IF",
+      "line": 200,
+      "line_end": 200,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "END-IF",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "verb": "EXIT",
+      "line": 201,
+      "line_end": 201,
+      "paragraph": "Z-DISPLAY-IO-STATUS",
+      "source": "EXIT",
+      "reads": [],
+      "writes": []
+    }
+  ],
+  "files": [
+    {
+      "name": "CUSTFILE-FILE",
+      "assign": "\"input.dat\"",
+      "organization": "LINE SEQUENTIAL",
+      "status": "CUSTFILE-STATUS",
+      "line": 31,
+      "record": "FD-CUSTFILE-REC",
+      "modes": [
+        "INPUT"
+      ],
+      "layout": [
+        {
+          "name": "FD-CUST-ID",
+          "line": 40,
+          "level": 5,
+          "pic": "9(09)",
+          "usage": "DISPLAY",
+          "offset": 0,
+          "length": 9,
+          "occurs": 1,
+          "parent": "FD-CUSTFILE-REC",
+          "digits": 9,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        },
+        {
+          "name": "FD-CUST-DATA",
+          "line": 41,
+          "level": 5,
+          "pic": "X(491)",
+          "usage": "DISPLAY",
+          "offset": 9,
+          "length": 491,
+          "occurs": 1,
+          "parent": "FD-CUSTFILE-REC",
+          "digits": 0,
+          "scale": 0,
+          "signed": false,
+          "dimensions": []
+        }
+      ],
+      "record_length": 500
+    }
+  ],
+  "layout_complete": false,
+  "input_layouts": {
+    "input.dat": [
+      {
+        "name": "FD-CUST-ID",
+        "line": 40,
+        "level": 5,
+        "pic": "9(09)",
+        "usage": "DISPLAY",
+        "offset": 0,
+        "length": 9,
+        "occurs": 1,
+        "parent": "FD-CUSTFILE-REC",
+        "digits": 9,
+        "scale": 0,
+        "signed": false,
+        "dimensions": []
+      },
+      {
+        "name": "FD-CUST-DATA",
+        "line": 41,
+        "level": 5,
+        "pic": "X(491)",
+        "usage": "DISPLAY",
+        "offset": 9,
+        "length": 491,
+        "occurs": 1,
+        "parent": "FD-CUSTFILE-REC",
+        "digits": 0,
+        "scale": 0,
+        "signed": false,
+        "dimensions": []
+      }
+    ]
+  }
+}

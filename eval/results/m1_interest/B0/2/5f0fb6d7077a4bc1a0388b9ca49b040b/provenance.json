@@ -1,0 +1,30 @@
+{
+  "claim": "Parity on tested inputs only; not equivalence or production certification.",
+  "commit": null,
+  "copybooks": {
+    "account.cpy": "d6ef129ed82e95c15a8e6d6c9c6b01897078614c0c62258b84a93e9858637477",
+    "statement.cpy": "29d9a6b50b5f0c569275058f214e67102bb93ab0587b7cb55ffbad8cf5f87d88"
+  },
+  "corpus_sha256": "d94072872034fb75d15c665415ebd66e0e04e6828922506730bee8646ccb124c",
+  "generations": [
+    {
+      "attempt": 0,
+      "model_id": "gemini-3.5-flash",
+      "prompt_hash": "5bff060085e52dfca004ddce2a4155d8e5f68e38b2a7be407170a836ca8b8761",
+      "status": "cached",
+      "unit": "B0"
+    }
+  ],
+  "inputs": "inputs",
+  "license": "MIT",
+  "model_id": "gemini-3.5-flash",
+  "module": "program.cbl",
+  "name": "m1_interest",
+  "public_source": true,
+  "replayed": false,
+  "source": "program.cbl",
+  "source_sha256": "1c1a6d7d911a739fbbab8e640eede81808a35141e8c43413411b28451e770d41",
+  "source_url": "self-written:samples/m1_interest/program.cbl",
+  "translation_origin": "gemini",
+  "translation_sha256": "e40761774e72c5c002d55e276025ecb7da9b7579abd7aad3b64c7bb9aea0b6f1"
+}
