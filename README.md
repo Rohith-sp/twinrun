@@ -87,6 +87,11 @@ A live end-to-end M1 run with `gemini-3.5-flash` reached 8/8 record parity with
 mutation survivors reported honestly as `PARTIAL`. Smaller models produced
 translation defects that the fail-closed validators caught.
 
+## Optional settings
+
+- `TWINRUN_PRICE_INPUT_PER_M` / `TWINRUN_PRICE_OUTPUT_PER_M`: your model's price per million input/output tokens. Unset means cost is reported as unknown; TwinRun never assumes a price.
+- `TWINRUN_REVIEW_TOKEN`: when set, the API rejects review decisions (401) unless the request has a matching `X-Review-Token` header. The web UI cannot send it, so inject it from a reverse proxy. It limits who can record decisions; it does not identify who signed off (the reviewer name is typed text).
+
 ## Documentation
 
 - [PRD.md](PRD.md) — requirements and evaluation plan.
