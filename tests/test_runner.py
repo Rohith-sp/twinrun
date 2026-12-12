@@ -59,6 +59,28 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(result["status"], "output_limit")
 
     @unittest.skipUnless(os.getenv("TWINRUN_INTEGRATION") == "1", "Docker integration opt-in")
+    def test_batch_runs_jobs_in_isolated_copies_in_one_container(self):
+        with tempfile.TemporaryDirectory() as td:
+            directory = Path(td)
+            directory.chmod(0o755)
+            for name, text in (("a", "open('out.txt','w').write('A')\nprint('a')\n"), ("b", "import os\nprint(os.path.exists('out.txt'))\n")):
+                (directory / name).mkdir()
+                (directory / name / "program.py").write_text(text)
+            results = Sandbox().run_many(directory, [{"dir": n, "argv": ["python", "program.py"]} for n in ("a", "b")])
+            self.assertEqual([r["stdout"] for r in results], ["a\n", "False\n"])
+            self.assertEqual(results[0]["files"], {"out.txt": "A"})
+
+    @unittest.skipUnless(os.getenv("TWINRUN_INTEGRATION") == "1", "Docker integration opt-in")
+    def test_timeout_kills_grandchild_processes(self):
+        with tempfile.TemporaryDirectory() as td:
+            directory = Path(td)
+            directory.chmod(0o755)
+            (directory / "program.py").write_text(
+                "import subprocess, time\nsubprocess.Popen(['sleep','60'])\ntime.sleep(60)\n")
+            result = Sandbox().run(directory, ["python", "program.py"])
+            self.assertEqual(result["status"], "timeout")
+
+    @unittest.skipUnless(os.getenv("TWINRUN_INTEGRATION") == "1", "Docker integration opt-in")
     def test_modified_input_files_are_captured_as_outputs(self):
         with tempfile.TemporaryDirectory() as td:
             directory = Path(td)

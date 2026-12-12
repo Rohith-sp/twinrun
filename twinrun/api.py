@@ -4,14 +4,17 @@ import ast
 import io
 import json
 import os
+import hmac
+import ipaddress
 import re
+import socket
 import threading
 import uuid
 import zipfile
 from pathlib import Path
 from typing import Literal
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -19,6 +22,35 @@ from twinrun.analyze import analyze
 from twinrun.engine import Pipeline, ROOT, write_json
 from twinrun.evidence import append_decision, generate_report
 from twinrun.pipeline import safe_name, load_corpus
+
+
+def check_llm_url(url):
+    """Refuse LLM base URLs that would make the backend call into its own network."""
+    from urllib.parse import urlsplit
+    if not url:
+        return
+    parts = urlsplit(url)
+    if parts.scheme != "https" and os.getenv("TWINRUN_ALLOW_HTTP_LLM") != "1":
+        raise ValueError("LLM base URL must use https (set TWINRUN_ALLOW_HTTP_LLM=1 for a local proxy)")
+    if os.getenv("TWINRUN_ALLOW_HTTP_LLM") == "1":
+        return
+    host = parts.hostname
+    if not host:
+        raise ValueError("LLM base URL has no host")
+    try:
+        addresses = {info[4][0] for info in socket.getaddrinfo(host, parts.port or 443, proto=socket.IPPROTO_TCP)}
+    except OSError:
+        raise ValueError("LLM base URL host does not resolve") from None
+    if any(not ipaddress.ip_address(a.split("%")[0]).is_global for a in addresses):
+        raise ValueError("LLM base URL must point to a public host")
+
+
+class LLMSettings(BaseModel):
+    """Bring-your-own-key settings for one run. Never persisted or logged."""
+    provider: Literal["gemini", "anthropic", "groq", "openrouter", "omniroute", "openai-compatible"] = "gemini"
+    model: str = Field(default="", max_length=200, pattern=r"^[A-Za-z0-9._:/@-]*$")
+    api_key: str = Field(default="", max_length=512, repr=False)
+    base_url: str = Field(default="", max_length=300, pattern=r"^(https?://[^\s]*)?$")
 
 
 class Submission(BaseModel):
@@ -29,8 +61,10 @@ class Submission(BaseModel):
     public_source: Literal[True]
     replay: bool = False
     generate_inputs: bool = True
+    model_inputs: bool = False
     mutation: bool = True
     repair: bool = True
+    llm: LLMSettings | None = None
 
 
 class Decision(BaseModel):
@@ -64,8 +98,21 @@ def load_sample():
 def create_app(output_root=None):
     root = Path(output_root or os.getenv("TWINRUN_OUTPUT", ROOT / "out"))
     app = FastAPI(title="TwinRun", version="0.1.0")
+    origins = [o.strip() for o in os.getenv("TWINRUN_CORS_ORIGINS", "").split(",") if o.strip()]
+    if origins:
+        # Lets a dashboard on another origin (e.g. Vercel) call this backend directly.
+        from fastapi.middleware.cors import CORSMiddleware
+        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
+                           allow_headers=["Content-Type", "X-Review-Token"])
     slots = threading.BoundedSemaphore(2)
     locks = {}
+
+    @app.middleware("http")
+    async def limit_body(request, call_next):
+        # Reject oversized bodies before they are buffered and parsed.
+        if int(request.headers.get("content-length") or 0) > 8_000_000:
+            return Response('{"detail":"request body exceeds 8 MB"}', status_code=413, media_type="application/json")
+        return await call_next(request)
 
     def locate(run_id):
         if not re.fullmatch(r"[a-f0-9]{32}", run_id):
@@ -77,8 +124,13 @@ def create_app(output_root=None):
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "model_configured": bool(os.getenv("GEMINI_MODEL")),
-                "credentials_configured": bool(os.getenv("GEMINI_API_KEY"))}
+        from twinrun.gateway import provider_settings
+        try:
+            provider, _, key_variable, model = provider_settings()
+        except ValueError:
+            return {"status": "ok", "provider": None, "model_configured": False, "credentials_configured": False}
+        return {"status": "ok", "provider": provider, "model_configured": bool(model),
+                "credentials_configured": bool(os.getenv(key_variable)) or provider == "omniroute"}
 
     @app.get("/api/sample")
     def sample():
@@ -95,6 +147,8 @@ def create_app(output_root=None):
     def start_run(request: Submission, background: BackgroundTasks):
         try:
             validate_submission(request)
+            if request.llm:
+                check_llm_url(request.llm.base_url)
         except (ValueError, UnicodeError) as exc:
             raise HTTPException(422, str(exc)) from None
         if not slots.acquire(blocking=False):
@@ -103,13 +157,15 @@ def create_app(output_root=None):
         run_dir = root / Path(request.name).stem / run_id
         try:
             pipeline = Pipeline(request.name, request.source, request.copybooks, request.inputs,
-                                run_dir, public_source=True, replay=request.replay)
+                                run_dir, public_source=True, replay=request.replay,
+                                llm=request.llm.model_dump() if request.llm else None)
         except Exception:
             slots.release()
             raise
         def execute():
             try:
-                pipeline.run(mutation=request.mutation, repair=request.repair, generate_inputs=request.generate_inputs)
+                pipeline.run(mutation=request.mutation, repair=request.repair,
+                             generate_inputs=request.generate_inputs, model_inputs=request.model_inputs)
             except Exception:
                 # Pipeline persists a redacted error and partial ledger.
                 pass
@@ -130,7 +186,11 @@ def create_app(output_root=None):
         return state
 
     @app.post("/api/runs/{run_id}/decisions")
-    def decide(run_id: str, decision: Decision):
+    def decide(run_id: str, decision: Decision, x_review_token: str | None = Header(default=None)):
+        # Optional shared-secret gate: set TWINRUN_REVIEW_TOKEN so only holders can record decisions.
+        required = os.getenv("TWINRUN_REVIEW_TOKEN")
+        if required and not hmac.compare_digest(x_review_token or "", required):
+            raise HTTPException(401, "Review token required")
         folder = locate(run_id)
         lock = locks.setdefault(run_id, threading.Lock())
         if not lock.acquire(blocking=False):
@@ -170,10 +230,17 @@ def create_app(output_root=None):
         finally:
             lock.release()
 
+    @app.get("/api/runs/{run_id}/bundle")
+    def bundle(run_id: str):
+        """Every artifact the dashboard shows for one run, in one response."""
+        from twinrun.bundle import run_bundle
+        return run_bundle(locate(run_id))
+
     @app.get("/api/runs/{run_id}/pack")
     def download(run_id: str):
         folder = locate(run_id)
-        generate_report(folder)
+        with locks.setdefault(run_id, threading.Lock()):
+            generate_report(folder)
         memory = io.BytesIO()
         with zipfile.ZipFile(memory, "w", zipfile.ZIP_DEFLATED) as pack:
             for file in sorted(folder.rglob("*")):

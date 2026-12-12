@@ -12,6 +12,9 @@ import re
 _PATTERNS = (
     ("google_api_key", re.compile(r"AIza[0-9A-Za-z_\-]{35}")),
     ("aws_access_key", re.compile(r"AKIA[0-9A-Z]{16}")),
+    ("groq_api_key", re.compile(r"gsk_[0-9A-Za-z]{40,}")),
+    ("anthropic_api_key", re.compile(r"sk-ant-[0-9A-Za-z_\-]{20,}")),
+    ("openrouter_api_key", re.compile(r"sk-or-v1-[0-9a-f]{40,}")),
     ("github_token", re.compile(r"gh[pousr]_[0-9A-Za-z]{36,}")),
     ("private_key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
 )

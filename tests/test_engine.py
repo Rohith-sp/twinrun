@@ -60,7 +60,8 @@ class EngineTests(unittest.TestCase):
             pipeline = self.make_passing_pipeline(Path(td))
             bad = {"status": "environment_error", "stdout": "", "stderr": "Docker unavailable",
                    "files": {}, "exit_code": 125}
-            with patch.object(pipeline, "execute", return_value=(bad, bad, {"parity": False})):
+            with patch.object(pipeline, "run_oracle", return_value=bad), \
+                 patch.object(pipeline.sandbox, "run_many", side_effect=lambda stage, jobs: [bad] * len(jobs)):
                 results = pipeline.mutate()
             self.assertTrue(results)
             self.assertEqual(results[0]["status"], "invalid")
@@ -121,3 +122,98 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(result["matched"], 1)
             self.assertEqual(result["functions"][0]["trust"], "PARTIAL")
             self.assertTrue((Path(td) / "report.html").exists())
+
+
+class RepairTests(unittest.TestCase):
+    def make(self, folder):
+        pipeline = Pipeline("fee.cbl", SOURCE, {}, {"input.dat": "001\n"}, folder, public_source=True,
+                            holdout={"input.dat": "777\n"})
+        pipeline.prepare()
+        pipeline.code = "def main_para(state):\n    return 1\n"
+        failing = {"parity": False, "matched": 0, "total": 1, "oracle_status": "ok", "python_status": "ok",
+                   "outputs": {"out.dat": {"matched": 0, "total": 1, "differences": [
+                       {"record": 1, "expected": "TRAIN-EXPECTED", "actual": "x"}]}}}
+        pipeline.comparison, pipeline.python = failing, {"stderr": "", "coverage": {}}
+        pipeline.holdout_comparison = {**failing, "outputs": {"out.dat": {"matched": 0, "total": 1, "differences": [
+            {"record": 1, "expected": "HOLDOUT-SECRET", "actual": "x"}]}}}
+        return pipeline
+
+    def test_repair_prompt_uses_expanded_source_and_never_holdout_records(self):
+        with tempfile.TemporaryDirectory() as td:
+            pipeline = self.make(Path(td))
+            prompts = []
+            def ask(prompt, **kwargs):
+                prompts.append(prompt)
+                return {"python": "def other(state):\n    return 1\n", "source_lines": [1, 1], "assumptions": []}
+            with patch.object(pipeline, "ask", side_effect=ask), patch.object(pipeline, "execute") as execute:
+                pipeline.repair(max_attempts=2)
+            self.assertTrue(prompts)
+            self.assertIn("TRAIN-EXPECTED", prompts[0])
+            self.assertNotIn("HOLDOUT-SECRET", "".join(prompts))
+            self.assertIn("SOURCE (COPY expanded)", prompts[0])
+            # The proposal dropped main_para: rejected by validation, never executed.
+            execute.assert_not_called()
+            self.assertIn("removed paragraph functions", prompts[1])
+
+    def test_holdout_corpus_is_frozen_separately(self):
+        with tempfile.TemporaryDirectory() as td:
+            pipeline = self.make(Path(td))
+            self.assertEqual((Path(td) / "holdout/input.dat").read_text(), "777\n")
+            self.assertEqual((Path(td) / "corpus/input.dat").read_text(), "001\n")
+            provenance = json.loads((Path(td) / "provenance.json").read_text())
+            self.assertTrue(provenance["holdout_sha256"])
+
+
+class CoverageGuidedInputTests(unittest.TestCase):
+    LAYOUT = [{"name": "N", "pic": "9(3)", "usage": "DISPLAY", "offset": 0, "length": 3}]
+
+    def make(self, folder):
+        pipeline = Pipeline("fee.cbl", SOURCE, {}, {"input.dat": "001\n"}, folder, public_source=True)
+        pipeline.prepare()
+        pipeline.analysis = {**pipeline.analysis, "input_layouts": {"input.dat": self.LAYOUT},
+                             "source_map": [{"file": "<source>", "line": n} for n in range(1, 10)],
+                             "paragraphs": [{"name": "P", "line": 1}],
+                             "ast": [{"verb": "MOVE", "line": 2, "paragraph": "P", "reads": [], "writes": []},
+                                     {"verb": "DISPLAY", "line": 3, "paragraph": "P", "reads": [], "writes": []}]}
+        return pipeline
+
+    def oracle_hits(self, pipeline):
+        # Line 3 executes only when the corpus contains record 500.
+        hits = {"module.cbl:2": 1}
+        if "500" in (pipeline.root / "corpus/input.dat").read_text():
+            hits["module.cbl:3"] = 1
+        return {"status": "ok", "trace": {"hits": hits}}
+
+    def test_kept_records_must_raise_oracle_coverage(self):
+        with tempfile.TemporaryDirectory() as td:
+            pipeline = self.make(Path(td))
+            prompts = []
+            def ask(prompt, **kwargs):
+                prompts.append(prompt)
+                return {"records": ["500", "bad", "12", "012"]}
+            with patch.object(pipeline, "ask", side_effect=ask), \
+                 patch.object(pipeline, "run_oracle", side_effect=lambda split="train": self.oracle_hits(pipeline)):
+                kept = pipeline.coverage_guided_inputs()
+            self.assertEqual(kept, 2)  # "bad" and "12" fail layout validation
+            self.assertIn("DISPLAY", prompts[0])
+            self.assertIn("500", (Path(td) / "corpus/input.dat").read_text())
+
+    def test_records_without_coverage_gain_are_discarded(self):
+        with tempfile.TemporaryDirectory() as td:
+            pipeline = self.make(Path(td))
+            with patch.object(pipeline, "ask", return_value={"records": ["123"]}), \
+                 patch.object(pipeline, "run_oracle", side_effect=lambda split="train": self.oracle_hits(pipeline)):
+                kept = pipeline.coverage_guided_inputs()
+            self.assertEqual(kept, 0)
+            self.assertEqual((Path(td) / "corpus/input.dat").read_text(), "001\n")
+
+
+class BaselineRepairTests(unittest.TestCase):
+    def test_b1_repair_accepts_plain_python_without_cobol_rt(self):
+        with tempfile.TemporaryDirectory() as td:
+            pipeline = Pipeline("fee.cbl", SOURCE, {}, {}, Path(td), public_source=True, baseline=True, label="B1")
+            pipeline.prepare()
+            code = pipeline.validate_candidate({"python": "def main():\n    print(round(0.5 * 3))\n"}, "def main():\n    pass\n")
+            self.assertIn("round", code)
+            with self.assertRaises(ValueError):
+                pipeline.validate_candidate({"python": "def other():\n    pass\n"}, "def main():\n    pass\n")

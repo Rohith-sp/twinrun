@@ -1,4 +1,5 @@
 import unittest
+import os
 import json
 import tempfile
 from pathlib import Path
@@ -235,3 +236,126 @@ class GatewayTests(unittest.TestCase):
                         gateway.generate("p")
                     self.assertEqual(json.loads(ledger.path.read_text())["status"], "failed")
                     sleep.assert_not_called()
+
+
+class DailyQuotaTests(unittest.TestCase):
+    def test_per_day_quota_fails_fast_without_retrying(self):
+        from twinrun.gateway import GeminiGateway, QuotaExhausted
+        calls = []
+        def transport(url, headers, payload):
+            calls.append(1)
+            raise QuotaExhausted("Gemini daily quota exhausted (HTTP 429, per-day limit)")
+        gateway = GeminiGateway("k", "gemini-test", transport=transport, attempts=5, base_delay=0)
+        with self.assertRaises(QuotaExhausted):
+            gateway.generate("hi")
+        self.assertEqual(len(calls), 1)
+
+
+class OpenAICompatibleProviderTests(unittest.TestCase):
+    SCHEMA = {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]}
+
+    def gateway(self, provider, responses, **kwargs):
+        from twinrun.gateway import GeminiGateway
+        self.calls = []
+        def transport(url, headers, payload):
+            self.calls.append((url, headers, payload))
+            return responses.pop(0)
+        return GeminiGateway("secret-key", kwargs.pop("model", "openai/gpt-oss-120b"), provider=provider,
+                             transport=transport, attempts=2, base_delay=0, **kwargs)
+
+    def chat(self, content):
+        return {"choices": [{"message": {"content": content}}],
+                "usage": {"prompt_tokens": 11, "completion_tokens": 7}}
+
+    def test_groq_request_shape_and_usage(self):
+        ledger = []
+        class Ledger:
+            def record(self, stage, **fields):
+                ledger.append(fields)
+        gateway = self.gateway("groq", [self.chat('{"code": "x = 1"}')], ledger=Ledger())
+        result = gateway.generate_json("translate", system="be exact", schema=self.SCHEMA,
+                                       generation_config={"temperature": 0, "maxOutputTokens": 99, "seed": 3})
+        self.assertEqual(result, {"code": "x = 1"})
+        url, headers, payload = self.calls[0]
+        self.assertEqual(url, "https://api.groq.com/openai/v1/chat/completions")
+        self.assertEqual(headers["Authorization"], "Bearer secret-key")
+        self.assertEqual(payload["model"], "openai/gpt-oss-120b")
+        self.assertEqual((payload["temperature"], payload["max_tokens"], payload["seed"]), (0, 99, 3))
+        self.assertEqual(payload["messages"][0]["role"], "system")
+        self.assertIn('"required":["code"]', payload["messages"][0]["content"])
+        self.assertEqual(payload["response_format"]["json_schema"]["schema"], self.SCHEMA)
+        self.assertEqual((ledger[-1]["input_tokens"], ledger[-1]["output_tokens"]), (11, 7))
+
+    def test_openrouter_free_model_id_and_code_fences(self):
+        gateway = self.gateway("openrouter", [self.chat('```json\n{"code": "y"}\n```')],
+                               model="qwen/qwen3-coder:free")
+        self.assertEqual(gateway.generate_json("p", schema=self.SCHEMA), {"code": "y"})
+        self.assertTrue(self.calls[0][0].startswith("https://openrouter.ai/api/v1/"))
+
+    def test_anthropic_request_shape_and_usage(self):
+        ledger = []
+        class Ledger:
+            def record(self, stage, **fields):
+                ledger.append(fields)
+        reply = {"text": '{"code": "q"}', "usage": {"input_tokens": 5, "output_tokens": 3}}
+        gateway = self.gateway("anthropic", [reply], model="claude-opus-5-5", ledger=Ledger())
+        result = gateway.generate_json("translate", system="be exact", schema=self.SCHEMA,
+                                       generation_config={"temperature": 0, "maxOutputTokens": 99, "seed": 3})
+        self.assertEqual(result, {"code": "q"})
+        url, headers, payload = self.calls[0]
+        self.assertEqual(url, "https://api.anthropic.com")
+        self.assertEqual(headers["x-api-key"], "secret-key")
+        self.assertEqual(payload["model"], "claude-opus-5-5")
+        # Current Claude models reject sampling parameters; none are sent.
+        self.assertNotIn("temperature", payload)
+        self.assertGreaterEqual(payload["max_tokens"], 16000)
+        self.assertIn('"required":["code"]', payload["system"])
+        self.assertEqual((ledger[-1]["input_tokens"], ledger[-1]["output_tokens"]), (5, 3))
+
+    def test_schema_violation_is_retried_then_accepted(self):
+        gateway = self.gateway("groq", [self.chat('{"nope": 1}'), self.chat('{"code": "z"}')])
+        self.assertEqual(gateway.generate_json("p", schema=self.SCHEMA), {"code": "z"})
+        self.assertEqual(len(self.calls), 2)
+
+    def test_local_proxy_needs_no_key_but_remote_does(self):
+        from twinrun.gateway import GeminiGateway
+        GeminiGateway("", "combo", provider="omniroute")
+        GeminiGateway("", "llama3", provider="openai-compatible", base_url="http://localhost:11434/v1")
+        with patch.dict(os.environ, {"GROQ_API_KEY": ""}):
+            with self.assertRaises(ValueError):
+                GeminiGateway("", "openai/gpt-oss-120b", provider="groq")
+
+    def test_gemini_cache_keys_are_unchanged_and_providers_do_not_share_cache(self):
+        import tempfile
+        from twinrun.gateway import GeminiGateway
+        with tempfile.TemporaryDirectory() as cache:
+            gemini_calls = []
+            def gemini(url, headers, payload):
+                gemini_calls.append(url)
+                return {"candidates": [{"content": {"parts": [{"text": '{"code": "g"}'}]}}]}
+            GeminiGateway("k", "m-1", transport=gemini, cache_dir=cache).generate_json("p", schema=self.SCHEMA)
+            groq = self.gateway("groq", [self.chat('{"code": "q"}')], model="m-1", cache_dir=cache)
+            self.assertEqual(groq.generate_json("p", schema=self.SCHEMA), {"code": "q"})
+            self.assertEqual(len(self.calls), 1)
+
+    def test_provider_settings(self):
+        from twinrun.gateway import provider_settings
+        self.assertEqual(provider_settings({"GEMINI_MODEL": "gemini-x"}),
+                         ("gemini", "", "GEMINI_API_KEY", "gemini-x"))
+        self.assertEqual(provider_settings({"TWINRUN_PROVIDER": "OpenRouter", "TWINRUN_MODEL": "a/b:free",
+                                            "GEMINI_MODEL": "ignored"}),
+                         ("openrouter", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", "a/b:free"))
+        with self.assertRaises(ValueError):
+            provider_settings({"TWINRUN_PROVIDER": "nope"})
+        with self.assertRaises(ValueError):
+            provider_settings({"TWINRUN_PROVIDER": "openai-compatible"})
+
+    def test_groq_daily_limit_body_is_quota_exhausted(self):
+        import io
+        from urllib.error import HTTPError
+        from twinrun.gateway import QuotaExhausted, _transport
+        body = b'{"error":{"message":"Rate limit reached on tokens per day (TPD): Limit 200000"}}'
+        error = HTTPError("u", 429, "Too Many Requests", {}, io.BytesIO(body))
+        with patch("twinrun.gateway.urlopen", side_effect=error):
+            with self.assertRaises(QuotaExhausted):
+                _transport("https://example.invalid/v1/chat/completions", {}, {})

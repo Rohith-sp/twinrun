@@ -10,8 +10,10 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(classify_function(True, True, 1, 0), "TESTED")
         self.assertEqual(classify_function(True, True, .5, 0), "PARTIAL")
         self.assertEqual(classify_function(True, True, 1, 1), "PARTIAL")
-        for args in [(False, True, 1, 0), (True, False, 1, 0), (True, True, 1, 0, True)]:
+        for args in [(None, True, 1, 0), (True, False, 1, 0), (True, True, 1, 0, True), (True, True, None, 0)]:
             self.assertEqual(classify_function(*args), "UNTESTED")
+        # A remaining difference in a function that writes a differing field.
+        self.assertEqual(classify_function(False, True, 1, 0), "FAILING")
 
     def test_report_escaped_and_existing_provenance_preserved(self):
         from twinrun.evidence import generate_report
@@ -53,7 +55,7 @@ class EvidenceTests(unittest.TestCase):
                                 "parity": False, "reached": True, "branch_coverage": 1, "survivors": 0})
             self.assertEqual(calls, [("F", "pass")])
             rows = [json.loads(line) for line in (root / "decisions.jsonl").read_text().splitlines()]
-            self.assertEqual(rows[-1]["trust"], "UNTESTED")
+            self.assertEqual(rows[-1]["trust"], "FAILING")
             self.assertTrue(rows[-1]["timestamp"])
             self.assertEqual(rows[-1]["reviewer"], "Ada")
 
@@ -67,7 +69,7 @@ class EvidenceTests(unittest.TestCase):
                 "parity": False, "reached": True, "branch_coverage": 1, "survivors": 0})
             with self.assertRaises(ValueError):
                 append_decision(root, "F", "accept", "Ada")
-            self.assertIn("F — UNTESTED", generate_report(root).read_text())
+            self.assertIn("F — FAILING", generate_report(root).read_text())
 
     def test_new_sensitive_edit_requires_signoff(self):
         from twinrun.evidence import append_decision
@@ -119,7 +121,7 @@ class EvidenceTests(unittest.TestCase):
             append_decision(root, "G", "edit", "Ada", python="def g(): pass", rerun=rerun_g)
             with self.assertRaises(ValueError):
                 append_decision(root, "F", "accept", "Ada")
-            self.assertIn("F — UNTESTED", generate_report(root).read_text())
+            self.assertIn("F — FAILING", generate_report(root).read_text())
 
     def test_historical_rerun_requires_same_source_translation_and_corpus(self):
         from twinrun.evidence import append_decision, generate_report
@@ -149,7 +151,7 @@ class EvidenceTests(unittest.TestCase):
                     (root / change).write_text("changed")
                 with self.assertRaises(ValueError):
                     append_decision(root, "F", "accept", "Ada")
-                self.assertIn("F — UNTESTED", generate_report(root).read_text())
+                self.assertIn("F — FAILING", generate_report(root).read_text())
 
     def test_legacy_decision_without_snapshot_cannot_restore_passing_evidence(self):
         from twinrun.evidence import append_decision, generate_report
@@ -162,4 +164,4 @@ class EvidenceTests(unittest.TestCase):
                 "function_id": "F", "rerun": True, "evidence": passed}) + "\n")
             with self.assertRaises(ValueError):
                 append_decision(root, "F", "accept", "Ada")
-            self.assertIn("F — UNTESTED", generate_report(root).read_text())
+            self.assertIn("F — FAILING", generate_report(root).read_text())

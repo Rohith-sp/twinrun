@@ -13,14 +13,23 @@ from twinrun.ledger import export_events
 SENSITIVE_HAZARDS = {"ROUNDED", "TRUNC", "SIZE_ERROR", "SIGN", "DATE", "FILE_STATUS"}
 
 
-def classify_function(parity: bool, reached: bool, branch_coverage: float,
+def classify_function(parity, reached: bool, coverage: float,
                       survivors: int, unsupported: bool = False) -> str:
+    """Deterministic trust label.
+
+    parity: True (module parity on train and held-out records), False (module
+    differs and this function is a data-flow suspect), None (module differs,
+    function not implicated: unproven either way). coverage: COBOL statement
+    coverage of the paragraph under the corpus, measured on the oracle.
+    """
+    if parity is False:
+        return "FAILING"
     if (parity is not True or reached is not True or unsupported
-            or type(branch_coverage) not in (int, float)
-            or not math.isfinite(branch_coverage) or not 0 <= branch_coverage <= 1
+            or type(coverage) not in (int, float)
+            or not math.isfinite(coverage) or not 0 <= coverage <= 1
             or type(survivors) is not int or survivors < 0):
         return "UNTESTED"
-    return "TESTED" if branch_coverage == 1 and survivors == 0 else "PARTIAL"
+    return "TESTED" if coverage == 1 and survivors == 0 else "PARTIAL"
 
 
 def _load(path, default):
@@ -82,8 +91,10 @@ def _current_rerun(decision, snapshot):
 
 
 def _trust(function):
+    # New results carry COBOL-side "coverage"; legacy rows only had Python branch coverage.
+    coverage = function["coverage"] if "coverage" in function else function.get("branch_coverage", -1)
     return classify_function(function.get("parity", False), function.get("reached", False),
-                             function.get("branch_coverage", -1), function.get("survivors", -1),
+                             coverage if coverage is not None else -1, function.get("survivors", -1),
                              function.get("unsupported", False))
 
 
@@ -121,9 +132,12 @@ def generate_report(run_dir: Path):
              "<h1>TwinRun evidence</h1>",
              "<p>prerecorded — offline replay</p>" if prerecorded else "<p>Live run evidence</p>",
              "<p>Generated Python is a proposal, not proof of equivalence. TESTED means parity "
-             "on exercised corpus records, all branches reached, and no surviving injected mutants. "
-             "PARTIAL means parity with incomplete branches or surviving mutants. UNTESTED means "
-             "missing evidence, a remaining difference, or unsupported constructs. SENSITIVE is "
+             "on training and held-out corpus records, every COBOL statement of the paragraph "
+             "executed by the oracle, and no surviving injected mutants. PARTIAL means parity with "
+             "unexecuted COBOL statements or surviving mutants. FAILING means outputs differ and the "
+             "function writes, directly or upstream, a differing field (a data-flow suspect, not a "
+             "proven cause). UNTESTED means missing evidence, unsupported constructs, or a failing "
+             "module in which this function is not implicated. SENSITIVE is "
              "independent and requires human sign-off. Mutation survivors may include equivalent "
              "mutants; review them rather than assuming they are faults. These checks establish "
              "parity on tested inputs only, never equivalence on unseen inputs.</p>",

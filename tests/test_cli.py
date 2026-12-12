@@ -28,3 +28,28 @@ class CliTests(unittest.TestCase):
             code = main(["analyze", "/missing/source.cbl", "--public-source"])
         self.assertEqual(code, 1)
         self.assertIn("source.cbl", errors.getvalue())
+
+
+class VerifyCommandTests(unittest.TestCase):
+    def test_verify_requires_a_candidate(self):
+        import contextlib, io
+        from twinrun.cli import main
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = main(["verify", "samples/m1_interest/program.cbl"])
+        self.assertEqual(code, 1)
+        self.assertIn("--candidate", stderr.getvalue())
+
+    def test_summary_names_fields_and_labels(self):
+        from twinrun.cli import format_summary
+        text = format_summary({"parity": False, "matched": 1, "total": 2,
+                               "splits": {"train": {"parity": False, "matched": 1, "total": 2}},
+                               "cobol_coverage": {"covered": 3, "total": 4},
+                               "attribution": {"fields": ["OUT-FEE"], "direct": ["CALC"], "upstream": []},
+                               "functions": [{"name": "CALC", "trust": "FAILING", "attribution": "direct",
+                                              "cobol_coverage": {"covered": 3, "total": 3},
+                                              "diffs": [{"record": 2, "split": "train", "fields": [
+                                                  {"field": "OUT-FEE", "expected": "0.13", "actual": "0.12"}]}]}]})
+        self.assertIn("DIFFERENCES FOUND", text)
+        self.assertIn("FAILING   CALC", text)
+        self.assertIn("OUT-FEE: COBOL '0.13' vs Python '0.12'", text)

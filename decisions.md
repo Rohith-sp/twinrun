@@ -86,3 +86,33 @@ yield a comparison: TwinRun failed closed on real unsupported constructs and
 B0 timed out at the 30 s budget five times. Results and failures stay in
 `eval/results/`; the project does not relabel failures or drop the baseline.
 
+
+## Corpus, coverage and repair are judged on the oracle (review fixes, 12 Dec)
+
+The review found the five-seed evaluation measured eight hand-written records,
+replayed one cached model answer five times, computed coverage on the Python
+translation, and let repair see the expected output of the records it was then
+judged on. Changes:
+
+- **Generated corpus.** Every run extends the seeds with deterministic records
+  from the copybook layout (per-field boundaries, literals harvested from the
+  PROCEDURE DIVISION, seeded random combinations). No model is needed, and the
+  generator does not depend on the hazard list, so it can find divergences
+  nobody predicted. On M1 the recorded B0 translation, 8/8 on the seeds, fails
+  11/296 generated records (negative zero printed as `-000.00`; `PIC 9(8)`
+  overflow widening the record).
+- **Held-out split.** Every fourth generated record is held out. Repair sees
+  only failing training records; held-out records only enter the verdict.
+- **Oracle-side coverage.** Coverage is GnuCOBOL statement trace coverage of
+  the original program. File-error paths that no input can reach show as
+  uncovered, which keeps those paragraphs at PARTIAL.
+- **Original source as oracle.** `cobc -I copybooks` on the uploaded source,
+  not TwinRun's COPY expansion.
+- **Attribution.** Differing fields map to the paragraphs that write them
+  (FAILING) and their data-flow inputs (upstream suspects, UNTESTED).
+- **Independent samples.** Evaluation sends each seed with a sampling
+  temperature (`eval_sampling`), so seeds are separate model samples.
+- **Sample hygiene.** The M1 comment telling the model to preserve the
+  "December 32 / February 30" behaviour was removed; line numbers are unchanged.
+- **Request timeout.** Gemini requests use `request_timeout` (180 s), because
+  the 30 s default cut off whole-program B0 generation on M2.
