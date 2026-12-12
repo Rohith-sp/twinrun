@@ -29,12 +29,33 @@ COBOL statement coverage under the generated corpus: 38/46. The 8 unexecuted
 statements are file-open, read and write error paths that input data can't
 reach. Regression test: `tests/test_m1_regression.py`.
 
-### Pending (needs a Gemini key)
+### Live evaluation, 12 Dec 2026 (`gemini-3.5-flash`, free tier, 3 samples per config)
 
-- Re-run `make eval` live: B0/B1/TwinRun/no-repair × 5 samples on M1, then M2
-  with the longer request timeout.
-- Measure `--model-inputs` coverage gain on M2.
-- Replace the superseded table below with the new results.
+Corpus: seed records plus generated records, with a quarter held out from repair.
+Summaries are in `eval/live/` (M1) and `eval/live-m2/` (M2).
+
+| Module | Config | Full parity (train + held-out) | Records matched | Notes |
+|---|---|---:|---|---|
+| M1 | B0 one-shot | 0/3 | 285–290 / 296 | negative zero; PIC 9(8) overflow |
+| M1 | B1 B0 + repair | **3/3** | 296 / 296 | 1–2 repairs; general fixes, held-out 72/72 |
+| M1 | TwinRun | 2/3 | 296 / 296 | 1 run failed closed: translation rejected by the cobol_rt arithmetic gate after retries; ~30–37k tokens per run vs ~8k for B0 + B1 |
+| M2 | B0 one-shot | 2/2 completed | 280 / 280 | 1 run lost to Google HTTP 503 |
+| M2 | B1 | 3/3 | 280 / 280 | no repair needed |
+| M2 | TwinRun | 0/3 | — | fails closed: BINARY, declaratives, group REDEFINES outside the `cobol_rt` subset |
+
+What it shows:
+- One-shot translation is silently wrong on M1 every time. The generated corpus
+  catches it, and the oracle-driven repair loop fixes it with changes that hold
+  on records it never saw.
+- `cobol_rt` translation is right first time when it runs, but costs about 4x
+  the tokens and covers a narrower COBOL subset.
+- M2 (CardDemo `CBCUS01C`) is a read-and-display program: one-shot is already
+  correct on every data path. Its 31 unexecuted statements are I/O-error and
+  abend paths no input can reach. The harness reports them as untested, so
+  that's where a reviewer has to look.
+
+Quota: the free tier allows 20 requests per day per model and project. All
+responses are cached, so `--replay` and `make demo` cost nothing.
 
 ## Completed
 
