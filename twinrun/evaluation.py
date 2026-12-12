@@ -72,6 +72,9 @@ def run_metrics(result, coverage, ledger_rows):
         "mutation_killed": killed, "mutation_total": total,
         "mutation_score": killed / total if total else None,
         "branch_coverage": executed / (executed + missing) if executed + missing else None,
+        "cobol_coverage": (result.get("cobol_coverage") or {}).get("ratio"),
+        "holdout_parity_ratio": (lambda h: h["matched"] / h["total"] if h and h.get("total") else None)(
+            (result.get("splits") or {}).get("holdout")),
         "repair_attempts": repairs, "manual_edits": edits,
         "functions_needing_inspection": sum(1 for f in functions
                                             if f.get("trust") != "TESTED" or f.get("sensitive")),
@@ -123,6 +126,8 @@ def summarize_runs(runs):
                        "median": statistics.median(values) if values else None,
                        "mean_mutation_score": mean("mutation_score"),
                        "mean_branch_coverage": mean("branch_coverage"),
+                       "mean_cobol_coverage": mean("cobol_coverage"),
+                       "mean_holdout_parity": mean("holdout_parity_ratio"),
                        "total_tokens": total("tokens"), "total_cost_usd": total("cost_usd"),
                        "total_repair_attempts": total("repair_attempts"),
                        "total_manual_edits": total("manual_edits"),
@@ -217,13 +222,13 @@ def evaluate(destination: Path, *, replay=False, config_path=None):
              "| Module | Configuration | Runs | Failures | Best | Worst | Median |", "|---|---|---:|---:|---:|---:|---:|"]
     for row in summary:
         table.append("| " + " | ".join(str(row[key]) for key in ("module", "config", "runs", "failures", "best", "worst", "median")) + " |")
-    table += ["", "| Module | Config | Mutation | Coverage | Tokens | Cost USD | Repairs | Manual edits | Functions inspected | Elapsed s |",
-              "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    table += ["", "| Module | Config | Held-out parity | COBOL coverage | Mutation | Tokens | Cost USD | Repairs | Manual edits | Functions inspected | Elapsed s |",
+              "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for row in summary:
         def fmt(value):
             return "n/a" if value is None else f"{value:.3f}" if isinstance(value, float) else str(value)
         table.append("| " + " | ".join(fmt(row[key]) for key in
-            ("module", "config", "mean_mutation_score", "mean_branch_coverage", "total_tokens",
+            ("module", "config", "mean_holdout_parity", "mean_cobol_coverage", "mean_mutation_score", "total_tokens",
              "total_cost_usd", "total_repair_attempts", "total_manual_edits",
              "total_inspected_functions", "total_elapsed_seconds")) + " |")
     table += ["", "Hazard detection is reported per run in `runs.json` against each sample's planted hazards.",
