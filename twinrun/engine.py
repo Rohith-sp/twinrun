@@ -1,6 +1,7 @@
 """The application pipeline: model proposals, deterministic checks and evidence."""
 
 import ast
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -84,6 +85,10 @@ class Pipeline:
         defaults = json.loads((ROOT / "config/default.json").read_text())
         self.config = {**defaults, **(config or {})}
         self.config["model"] = self.config.get("model") or os.getenv("GEMINI_MODEL", "")
+        # Rates are per million tokens; supply them locally so cost is never invented.
+        for key, env in (("input_per_million", "TWINRUN_PRICE_INPUT_PER_M"), ("output_per_million", "TWINRUN_PRICE_OUTPUT_PER_M")):
+            if os.getenv(env):
+                self.config["pricing"] = {**self.config["pricing"], key: float(os.environ[env])}
         self.replay, self.baseline = replay, baseline
         self.gateway = gateway
         self.ledger = Ledger(self.root / "ledger.jsonl", self.root.name, name, {
@@ -189,7 +194,7 @@ class Pipeline:
             file_meta = [{"assign": f["assign"].strip("\"'"), "organization": f.get("organization"),
                           "record": f.get("record"), "record_length": f.get("record_length")}
                          for f in self.analysis.get("files", [])]
-            for name in dependency_order(self.analysis):
+            def translate_one(name, callees):
                 paragraph = next(p for p in self.analysis["paragraphs"] if p["name"] == name)
                 start, end = paragraph.get("start", paragraph["line"]), paragraph.get("end", paragraph["line"])
                 error, response, parsed = "", None, None
@@ -215,7 +220,7 @@ class Pipeline:
                         f"RANGE: {start}-{end}\nFULL SOURCE:\n{self.analysis.get('expanded_source', self.source)}\n"
                         f"DATA:\n{json.dumps(self.analysis.get('data', []))}\n"
                         f"FILES (use record_length exactly in SequentialFile):\n{json.dumps(file_meta)}\n"
-                        f"RUNTIME API:\n{runtime_api}\nCALLEES:\n{json.dumps(translated)}"
+                        f"RUNTIME API:\n{runtime_api}\nCALLEES:\n{json.dumps(callees)}"
                         + (f"\nPREVIOUS REJECTED: {error}" if error else ""))
                     try:
                         candidate = validate_translation(self.ask(prompt, unit=name))
@@ -233,8 +238,25 @@ class Pipeline:
                     break
                 if response is None:
                     raise ValueError(f"translation rejected for {name}: {error}")
-                translated[name] = response["python"]
-                self.metadata.append({**response, **self.generation_metadata(name), "name": name})
+                return name, response
+
+            # Paragraphs whose callees are all translated form a wave and run concurrently.
+            callees_of = {p["name"]: set() for p in self.analysis["paragraphs"]}
+            for call in self.analysis["calls"]:
+                if call["to"] in callees_of:
+                    callees_of[call["from"]].add(call["to"])
+            pending = dependency_order(self.analysis)
+            while pending:
+                wave = [n for n in pending if callees_of[n] <= translated.keys()]
+                if not wave:
+                    raise ValueError("unresolvable paragraph dependencies")
+                with ThreadPoolExecutor(max_workers=min(4, len(wave))) as pool:
+                    futures = [pool.submit(translate_one, n, {c: translated[c] for c in sorted(callees_of[n])}) for n in wave]
+                    outcomes = [f.result() for f in futures]
+                for name, response in outcomes:
+                    translated[name] = response["python"]
+                    self.metadata.append({**response, **self.generation_metadata(name), "name": name})
+                pending = [n for n in pending if n not in translated]
             entry = function_name(self.analysis["paragraphs"][0]["name"])
             bootstrap = None
             error = ""
@@ -282,6 +304,15 @@ class Pipeline:
         provenance["translation_sha256"] = hashlib.sha256(self.code.encode()).hexdigest()
         write_json(self.root / "provenance.json", provenance)
 
+    def stage_python(self, stage, code, frozen_inputs):
+        for name, content in frozen_inputs.items():
+            (stage / name).write_bytes(content.encode("latin1"))
+        (stage / "program.py").write_text(code)
+        shutil.copytree(ROOT / "cobol_rt", stage / "cobol_rt", ignore=shutil.ignore_patterns("__pycache__"))
+        (stage / "twinrun").mkdir()
+        (stage / "twinrun/__init__.py").write_text("")
+        shutil.copy(ROOT / "twinrun/runtime.py", stage / "twinrun/runtime.py")
+
     def execute(self, code=None, oracle=None, coverage=True):
         frozen_inputs = load_corpus(self.root / "corpus")
         with tempfile.TemporaryDirectory(prefix="twinrun-") as td:
@@ -292,13 +323,12 @@ class Pipeline:
                 (stage / name).write_bytes(content.encode("latin1"))
             if oracle is None:
                 oracle = self.sandbox.run(stage, ["sh", "-c", "cobc -x -o /work/.twinrun-oracle module.cbl && /work/.twinrun-oracle"])
-            (stage / "program.py").write_text(self.code if code is None else code)
-            shutil.copytree(ROOT / "cobol_rt", stage / "cobol_rt", ignore=shutil.ignore_patterns("__pycache__"))
-            (stage / "twinrun").mkdir()
-            (stage / "twinrun/__init__.py").write_text("")
-            shutil.copy(ROOT / "twinrun/runtime.py", stage / "twinrun/runtime.py")
+            self.stage_python(stage, self.code if code is None else code, frozen_inputs)
             command = ["python", "-m", "coverage", "run", "--data-file=/work/.coverage", "--branch", "program.py"] if coverage else ["python", "program.py"]
             python = self.sandbox.run(stage, command)
+        return self.finish_comparison(oracle, python)
+
+    def finish_comparison(self, oracle, python):
         comparison = compare_execution(oracle, python)
         from twinrun.diff import compare_fields
         for file in self.analysis.get("files", []):
@@ -328,10 +358,22 @@ class Pipeline:
     def mutate(self):
         self.event("mutate", status="started")
         results = []
-        for item in mutants(self.code, self.config["max_mutants"], self.config["seed"]):
+        items = list(mutants(self.code, self.config["max_mutants"], self.config["seed"]))
+        oracle = getattr(self, "oracle", None) or self.execute()[0]
+        frozen_inputs = load_corpus(self.root / "corpus")
+        # One container runs every mutant, each in a fresh copy; the frozen-corpus oracle is reused.
+        with tempfile.TemporaryDirectory(prefix="twinrun-mut-") as td:
+            stage = Path(td)
+            stage.chmod(0o755)
+            jobs = []
+            for index, item in enumerate(items):
+                (stage / f"m{index}").mkdir()
+                self.stage_python(stage / f"m{index}", item["python"], frozen_inputs)
+                jobs.append({"dir": f"m{index}", "argv": ["python", "program.py"]})
+            pythons = self.sandbox.run_many(stage, jobs) if jobs else []
+        for item, python in zip(items, pythons):
+            _, _, comparison = self.finish_comparison(oracle, python)
             # A mutant must break a previously passing result to be killed.
-            # The corpus is frozen, so the oracle result from diff() is reused.
-            oracle, python, comparison = self.execute(item["python"], oracle=getattr(self, "oracle", None), coverage=False)
             if oracle["status"] != "ok" or python["status"] in {"environment_error", "output_limit"}:
                 status = "invalid"
             else:
