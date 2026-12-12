@@ -39,8 +39,8 @@ durable ledger. Nothing was fabricated in Clearly.
 
 ## Verification (latest)
 
-- Backend: `142 tests OK`, 7 Docker tests skipped without opt-in.
-- Backend with `TWINRUN_INTEGRATION=1`: `142 tests OK` (none skipped).
+- Backend: 151 tests, Docker tests skipped without opt-in.
+- Backend with `TWINRUN_INTEGRATION=1`: `151 tests OK` (none skipped).
 - Web: 10/10 unit tests, ESLint, production build, 5/5 fixture browser tests and
   the opt-in real-backend browser test all pass.
 - Live M1 with `gemini-3.5-flash`: 8/8 records, all six functions reached,
@@ -109,3 +109,49 @@ Interpretation, without overclaiming:
 - `gemini-3.5-flash-lite` produced repeated translation defects on M1; the
   verified run uses `gemini-3.5-flash`. Model choice is configuration and is
   recorded in each run.
+
+## Remaining work (until hosted on Vercel)
+
+Branch `audit-fixes` holds the audit fixes. Items below are what is left.
+
+### Hosting plan (Vercel)
+
+- Vercel can host only the Next.js app in `web/` (set the project root to `web`).
+  The backend cannot run on Vercel: it needs Docker to run the sandbox
+  (`--network=none --read-only --cap-drop=ALL`) and long-lived runs, which
+  serverless functions cannot provide.
+- Host the FastAPI backend on a Docker-capable machine (VM or container host),
+  build `twinrun-runtime:local` there, and set `TWINRUN_API_URL` in Vercel to its
+  public URL. The value is baked in at build time (`web/next.config.ts`), so
+  redeploy after changing it.
+- Before exposing the backend: put it behind HTTPS, set `TWINRUN_REVIEW_TOKEN`
+  and inject the `X-Review-Token` header from a reverse proxy, restrict CORS/origins,
+  and rate-limit `/api/runs`. The API currently has no auth or multi-tenant isolation.
+- Set `GEMINI_API_KEY`, `GEMINI_MODEL` and the two price variables only on the
+  backend host, never in the web project.
+
+### Blocked on the team
+
+- `GEMINI_API_KEY` and model name: needed to build and commit the replay cache,
+  re-run M2 live, and time the repair loop and the mutation batching.
+- Real model prices (`TWINRUN_PRICE_INPUT_PER_M`, `TWINRUN_PRICE_OUTPUT_PER_M`);
+  cost is reported as unknown until set.
+- Submission items: official PPT, 7-10 minute team video, form with repo and demo links.
+
+### Engineering backlog
+
+- **M2 CardDemo** still fails closed. Rejected constructs: indexed-file
+  `SELECT`/`ORGANIZATION`/`FD`, `COMP`/`BINARY` (needs a binary codec in `cobol_rt`),
+  group `REDEFINES`, `CALL`, and some `PERFORM`/`READ`/`IF` forms, plus reference
+  modification. Bare `EXIT` is now supported. Each new construct needs an
+  oracle-checked conformance test before the analyzer may accept it.
+- **Review attribution:** no real auth. The optional token gates access but does
+  not identify the signer; reviewer name is typed text.
+- **Edit reruns** are synchronous (the client waits). Async rerun needs a
+  background job with lock handover and UI polling.
+- **Repair loop** repairs the whole program, because per-record function tracing
+  is not inferred. A mutation check before accepting a repair adds nothing today:
+  repair only runs when parity already fails.
+- Sandbox scratch is a 32 MB tmpfs; very large programs or outputs fail with a
+  clear error but are not supported.
+- Eval evidence has zero recorded tokens for replayed runs; re-run live to refresh.
