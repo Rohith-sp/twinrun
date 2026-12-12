@@ -162,7 +162,8 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
             declarative = (
                 r"IDENTIFICATION\s+DIVISION\.|ENVIRONMENT\s+DIVISION\.|"
                 r"INPUT-OUTPUT\s+SECTION\.|FILE-CONTROL\.|"
-                rf"PROGRAM-ID\.\s+{_NAME}\."
+                rf"PROGRAM-ID\.\s+{_NAME}\.|"
+                r"(?:AUTHOR|INSTALLATION|DATE-WRITTEN|DATE-COMPILED|SECURITY)\.(?:\s+.*)?"  # documentation paragraphs
             )
             if line not in select_lines and not re.fullmatch(declarative, text, re.I):
                 reject(line, "DECLARATIVE SYNTAX", reason="Unvalidated pre-DATA declaration.")
