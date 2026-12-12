@@ -78,8 +78,13 @@ def create_app(output_root=None):
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "model_configured": bool(os.getenv("GEMINI_MODEL")),
-                "credentials_configured": bool(os.getenv("GEMINI_API_KEY"))}
+        from twinrun.gateway import provider_settings
+        try:
+            provider, _, key_variable, model = provider_settings()
+        except ValueError:
+            return {"status": "ok", "provider": None, "model_configured": False, "credentials_configured": False}
+        return {"status": "ok", "provider": provider, "model_configured": bool(model),
+                "credentials_configured": bool(os.getenv(key_variable)) or provider == "omniroute"}
 
     @app.get("/api/sample")
     def sample():

@@ -78,7 +78,7 @@ for live translation.
 python3 -m venv .venv
 .venv/bin/pip install -e '.[test]'
 make image                       # builds twinrun-runtime:local (GnuCOBOL + Python)
-cp .env.example .env             # then set GEMINI_API_KEY and GEMINI_MODEL locally
+cp .env.example .env             # then pick a provider and set its key and model locally
 
 make test                        # unit tests
 make integration                 # Docker-backed conformance and execution tests
@@ -97,6 +97,14 @@ make demo                        # offline B0 vs TwinRun on M1, no key needed
 .venv/bin/python -m twinrun serve # API and review backend
 cd web && npm install && npm run dev
 ```
+
+### Model providers
+
+Gemini is the default. Groq, OpenRouter, OmniRoute (a local gateway across free tiers) and any
+OpenAI-compatible endpoint also work: set `TWINRUN_PROVIDER`, `TWINRUN_MODEL` and that provider's
+key in `.env` (see `.env.example`). Every response is validated against the same JSON schema and
+cached per provider, so `--replay` stays free. Different models give different B0 numbers, so
+report the provider and model with any result.
 
 Never commit `.env`. Replay (`--replay`) is keyless and reads only cached,
 validated model responses; it can't enable the network.

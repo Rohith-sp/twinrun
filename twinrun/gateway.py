@@ -49,7 +49,7 @@ def _transport(url, headers, payload, *, timeout=30):
                 body = exc.read(4096).decode("utf-8", "replace")
             except Exception:
                 body = ""
-            if "PerDay" in body:
+            if _DAILY_QUOTA.search(body):
                 raise QuotaExhausted("Gemini daily quota exhausted (HTTP 429, per-day limit)") from None
         if exc.code == 429 or 500 <= exc.code <= 599:
             raise GeminiUnavailable(f"Gemini HTTP {exc.code}", status_code=exc.code,
@@ -158,13 +158,53 @@ def _json(text):
         raise SchemaValidationError("Gemini response is not valid JSON") from None
 
 
+# OpenAI-compatible providers: (base URL, API-key variable). Gemini keeps its native API.
+PROVIDERS = {
+    "gemini": (None, "GEMINI_API_KEY"),
+    "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY"),
+    "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    "omniroute": ("http://localhost:20128/v1", "OMNIROUTE_API_KEY"),
+    "openai-compatible": (None, "LLM_API_KEY"),
+}
+KEY_VARIABLES = tuple(variable for _, variable in PROVIDERS.values())
+_DAILY_QUOTA = re.compile(r"per[\s_-]?day|daily|\bRPD\b|\bTPD\b", re.IGNORECASE)
+
+
+def provider_settings(environ=None):
+    """Resolve (provider, base_url, key_variable, model) from TWINRUN_* / GEMINI_* variables."""
+    environ = os.environ if environ is None else environ
+    provider = (environ.get("TWINRUN_PROVIDER") or "gemini").strip().lower()
+    if provider not in PROVIDERS:
+        raise ValueError(f"unknown TWINRUN_PROVIDER {provider!r}; choose one of {', '.join(PROVIDERS)}")
+    base_url, key_variable = PROVIDERS[provider]
+    base_url = (environ.get("TWINRUN_BASE_URL") or base_url or "").rstrip("/")
+    if provider != "gemini" and not base_url:
+        raise ValueError("TWINRUN_BASE_URL is required for the openai-compatible provider")
+    model = environ.get("TWINRUN_MODEL") or (environ.get("GEMINI_MODEL") if provider == "gemini" else "") or ""
+    return provider, base_url, key_variable, model.strip()
+
+
+def _strip_fences(text):
+    match = re.fullmatch(r"\s*```(?:json)?\s*\n?(.*?)\n?```\s*", text, re.DOTALL)
+    return match.group(1) if match else text
+
+
 class GeminiGateway:
     def __init__(self, api_key, model, *, transport=_transport, attempts=5, cache_dir=None,
                  ledger=None, pricing=None, timeout=30, base_delay=1, max_delay=30,
-                 max_attempts=None, replay=False):
-        api_key = api_key or os.environ.get("GEMINI_API_KEY")
-        if (not api_key and not replay) or not model or not model.replace("-", "").replace(".", "").isalnum():
+                 max_attempts=None, replay=False, provider="gemini", base_url=None):
+        if provider not in PROVIDERS:
+            raise ValueError(f"unknown provider {provider!r}")
+        api_key = api_key or os.environ.get(PROVIDERS[provider][1])
+        # Gemini puts the model in the URL path; the others take ids like "org/model:free" in the body.
+        pattern = r"[A-Za-z0-9.-]+" if provider == "gemini" else r"[A-Za-z0-9._:/-]+"
+        resolved = (base_url or PROVIDERS[provider][0] or "")
+        # A local proxy (OmniRoute, Ollama) may run without a key.
+        local = provider != "gemini" and re.match(r"https?://(localhost|127\.0\.0\.1)[:/]", resolved) is not None
+        if (not api_key and not replay and not local) or not model or not re.fullmatch(pattern, model):
             raise ValueError("API key and valid model are required")
+        self.provider = provider
+        self.base_url = (base_url or PROVIDERS[provider][0] or "").rstrip("/")
         attempts = attempts if max_attempts is None else max_attempts
         if type(attempts) is not int or attempts < 1 or timeout <= 0 or base_delay < 0 or max_delay < 0:
             raise ValueError("invalid retry or timeout settings")
@@ -183,6 +223,8 @@ class GeminiGateway:
         replay = bool(replay or self.replay)
         config = dict(generation_config or {})
         identity = [self.model, system, prompt, config, schema]
+        if self.provider != "gemini":
+            identity = [self.provider, *identity]   # Gemini keeps its existing cache keys
         digest = hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(",", ":"),
                                           allow_nan=False).encode()).hexdigest()
         path = self.cache_dir / f"{digest}.json" if self.cache_dir else None
@@ -204,15 +246,18 @@ class GeminiGateway:
         if replay:
             self._record(stage, **common, attempt=0, status="failed", error="CacheMiss", prerecorded=True)
             raise CacheMiss("No cached response for offline replay")
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
-        headers = {"Content-Type": "application/json", "x-goog-api-key": self.api_key}
-        payload = {"contents": [{"parts": [{"text": prompt}]}]}
-        if system:
-            payload["systemInstruction"] = {"parts": [{"text": system}]}
-        if schema is not None:
-            config.update(responseMimeType="application/json", responseJsonSchema=schema)
-        if config:
-            payload["generationConfig"] = config
+        if self.provider == "gemini":
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
+            headers = {"Content-Type": "application/json", "x-goog-api-key": self.api_key}
+            payload = {"contents": [{"parts": [{"text": prompt}]}]}
+            if system:
+                payload["systemInstruction"] = {"parts": [{"text": system}]}
+            if schema is not None:
+                config.update(responseMimeType="application/json", responseJsonSchema=schema)
+            if config:
+                payload["generationConfig"] = config
+        else:
+            url, headers, payload = self._openai_request(prompt, system, schema, config)
         for attempt in range(self.attempts):
             started = time.monotonic()
             usage_fields = {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0}
@@ -221,8 +266,12 @@ class GeminiGateway:
                     raise GeminiUnavailable("Gemini HTTP 429", status_code=429)
                 result = (self.transport(url, headers, payload, timeout=self.timeout)
                           if self.transport is _transport else self.transport(url, headers, payload))
-                usage = result.get("usageMetadata", {})
-                inputs, outputs = usage.get("promptTokenCount", 0), usage.get("candidatesTokenCount", 0)
+                if self.provider == "gemini":
+                    usage = result.get("usageMetadata", {})
+                    inputs, outputs = usage.get("promptTokenCount", 0), usage.get("candidatesTokenCount", 0)
+                else:
+                    usage = result.get("usage") or {}
+                    inputs, outputs = usage.get("prompt_tokens", 0) or 0, usage.get("completion_tokens", 0) or 0
                 if any(type(count) is not int or count < 0 for count in (inputs, outputs)):
                     raise GeminiRequestError("Gemini usage counts must be nonnegative integers")
                 rates = [self.pricing.get("input_per_million"), self.pricing.get("output_per_million")]
@@ -230,8 +279,11 @@ class GeminiGateway:
                         if all(type(rate) in (int, float) and math.isfinite(rate) and rate >= 0 for rate in rates) else None)
                 usage_fields = {"input_tokens": inputs, "output_tokens": outputs, "cost_usd": cost}
                 try:
-                    text = "".join(part["text"] for part in result["candidates"][0]["content"]["parts"]
-                                   if "text" in part)
+                    if self.provider == "gemini":
+                        text = "".join(part["text"] for part in result["candidates"][0]["content"]["parts"]
+                                       if "text" in part)
+                    else:
+                        text = _strip_fences(result["choices"][0]["message"]["content"] or "")
                     if not text and schema is None:
                         raise ValueError()
                 except (KeyError, IndexError, TypeError) as exc:
@@ -241,7 +293,7 @@ class GeminiGateway:
                 self._record(stage, **common, attempt=attempt + 1, status="ok",
                              **usage_fields,
                              latency_ms=(time.monotonic() - started) * 1000)
-                if path is not None and self.api_key not in text:
+                if path is not None and (not self.api_key or self.api_key not in text):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     # Atomic rename prevents a concurrent reader observing half a response.
                     import tempfile
@@ -300,6 +352,28 @@ class GeminiGateway:
                 if isinstance(exc, GeminiRequestError):
                     raise
                 raise GeminiRequestError("Gemini response was invalid") from None
+
+    def _openai_request(self, prompt, system, schema, config):
+        """Chat-completions request for Groq, OpenRouter, OmniRoute or any compatible endpoint."""
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        if self.provider == "openrouter":
+            headers["X-Title"] = "TwinRun"
+        if schema is not None:
+            # Not every model enforces response_format, so the schema is also stated in the
+            # instructions; the response is validated locally either way.
+            system = (system + "\n\n" if system else "") + (
+                "Reply with one JSON object only, no prose or code fences, matching this JSON Schema:\n"
+                + json.dumps(schema, separators=(",", ":")))
+        messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
+        payload = {"model": self.model, "messages": messages}
+        names = {"temperature": "temperature", "topP": "top_p", "maxOutputTokens": "max_tokens", "seed": "seed"}
+        payload.update({names[key]: value for key, value in config.items() if key in names})
+        if schema is not None:
+            payload["response_format"] = {"type": "json_schema",
+                                          "json_schema": {"name": "twinrun", "schema": schema, "strict": False}}
+        return f"{self.base_url}/chat/completions", headers, payload
 
     def generate_json(self, prompt, *, system="", schema=None, generation_config=None,
                       replay=False, stage="translate", unit=""):

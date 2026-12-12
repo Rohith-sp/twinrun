@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 
 from twinrun.engine import Pipeline, ROOT
+from twinrun.gateway import KEY_VARIABLES
 
 
 def load_env(path=None):
@@ -19,7 +20,8 @@ def load_env(path=None):
             if not line or line.startswith("#") or "=" not in line:
                 continue
             name, value = line.removeprefix("export ").split("=", 1)
-            if name.strip() in {"GEMINI_API_KEY", "GEMINI_MODEL", "TWINRUN_FORCE_429", "TWINRUN_OUTPUT"}:
+            if name.strip() in {*KEY_VARIABLES, "GEMINI_MODEL", "TWINRUN_PROVIDER", "TWINRUN_MODEL",
+                                "TWINRUN_BASE_URL", "TWINRUN_FORCE_429", "TWINRUN_OUTPUT"}:
                 os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
 
 
@@ -155,7 +157,9 @@ def main(argv=None):
         print(json.dumps({"run_dir": str(folder), "result": result}, indent=2))
         return 0
     except (ValueError, OSError, RuntimeError, SyntaxError) as exc:
-        message = str(exc).replace(os.getenv("GEMINI_API_KEY") or "\0", "[REDACTED]")
+        message = str(exc)
+        for variable in KEY_VARIABLES:
+            message = message.replace(os.getenv(variable) or "\0", "[REDACTED]")
         print(f"TwinRun: {message}", file=sys.stderr)
         return 1
 

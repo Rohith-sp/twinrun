@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from twinrun.analyze import analyze
+from twinrun.gateway import KEY_VARIABLES
 from twinrun.pipeline import dependency_order, freeze_corpus, safe_name, load_corpus
 from twinrun.runner import Sandbox, compare_execution
 from twinrun.mutation import mutants
@@ -86,7 +87,9 @@ class Pipeline:
         self.root.mkdir(parents=True, exist_ok=True)
         defaults = json.loads((ROOT / "config/default.json").read_text())
         self.config = {**defaults, **(config or {})}
-        self.config["model"] = self.config.get("model") or os.getenv("GEMINI_MODEL", "")
+        from twinrun.gateway import provider_settings
+        self.provider, self.base_url, self.key_variable, env_model = provider_settings()
+        self.config["model"] = self.config.get("model") or env_model
         self.replay, self.baseline = replay, baseline
         self.gateway = gateway
         self.ledger = Ledger(self.root / "ledger.jsonl", self.root.name, name, {
@@ -148,7 +151,8 @@ class Pipeline:
         from twinrun.gateway import GeminiGateway
         if self.gateway is None:
             self.gateway = GeminiGateway(
-                os.getenv("GEMINI_API_KEY", ""), self.config["model"],
+                os.getenv(self.key_variable, ""), self.config["model"],
+                provider=self.provider, base_url=self.base_url,
                 attempts=self.config["max_attempts"], cache_dir=ROOT / ".cache/gemini",
                 ledger=self.ledger, pricing=self.config["pricing"], replay=self.replay,
                 timeout=self.config.get("request_timeout", 180),
@@ -692,7 +696,9 @@ class Pipeline:
             return self.result
         except Exception as exc:
             # Do not persist request URLs, headers or arbitrary exception text containing credentials.
-            message = str(exc).replace(os.getenv("GEMINI_API_KEY") or "\0", "[REDACTED]")
+            message = str(exc)
+            for variable in KEY_VARIABLES:
+                message = message.replace(os.getenv(variable) or "\0", "[REDACTED]")
             self.ledger.record(self.stage, status="failed", error=message[:2000])
             self.state("failed", message[:2000])
             self.ledger.export_csv(self.root / "ledger.csv")
