@@ -8,7 +8,12 @@ export type Decision = {
 };
 export type RunFunction = {
   id: string; name: string; source_lines: [number, number]; cobol: string; python: string;
-  trust: "TESTED" | "PARTIAL" | "UNTESTED"; sensitive: boolean;
+  trust: "TESTED" | "PARTIAL" | "UNTESTED" | "FAILING"; sensitive: boolean;
+  /** COBOL statement coverage of this paragraph, measured on the oracle. */
+  cobol_coverage?: { total: number; covered: number; ratio: number; reached: boolean;
+    uncovered: { line: number; source_line: string; verb: string; source: string }[] } | null;
+  /** "direct": writes a differing field. "upstream": feeds one. Suspects, not proof. */
+  attribution?: "direct" | "upstream" | "unattributed" | null;
   records: { total: number; matched: number; mismatched: number };
   record_attribution?: string;
   branch_coverage: unknown;
@@ -17,7 +22,10 @@ export type RunFunction = {
 };
 export type Run = {
   id: string; status: "queued" | "running" | "completed" | "failed"; stage: string; error?: string;
-  result?: { parity: unknown; matched: number; total: number; functions: RunFunction[]; replayed: boolean };
+  result?: { parity: unknown; matched: number; total: number; functions: RunFunction[]; replayed: boolean;
+    splits?: Record<string, { parity: boolean; matched: number; total: number }>;
+    cobol_coverage?: { covered: number; total: number } | null;
+    attribution?: { fields: string[]; direct: string[]; upstream: string[] } };
   ledger: Record<string, unknown>[];
   decisions?: Record<string, unknown>[];
 };

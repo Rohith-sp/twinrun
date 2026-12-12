@@ -9,6 +9,10 @@ import f from "@/components/flow/flow.module.css";
 import Code from "./Code";
 import TopBar from "./TopBar";
 
+function trustClass(trust: RunFunction["trust"]) {
+  return trust === "TESTED" ? s.cGreen : trust === "PARTIAL" ? s.cAmber : trust === "FAILING" ? s.cRed : s.cNeutral;
+}
+
 function JsonEvidence({ title, value }: { title: string; value: unknown }) {
   return <details className={f.details}><summary>{title}</summary><pre className={f.json}>{JSON.stringify(value ?? "Not reported", null, 2)}</pre></details>;
 }
@@ -48,7 +52,9 @@ function FunctionReview({ fn, busy, onDecision }: { fn: RunFunction; busy: boole
     <div className={s.head}>
       <h1 className={s.title}>{fn.name}</h1>
       <div className={s.headChips}>
-        <span className={`${s.chip} ${fn.trust === "TESTED" ? s.cGreen : fn.trust === "PARTIAL" ? s.cAmber : s.cNeutral}`}>{fn.trust}</span>
+        <span className={`${s.chip} ${trustClass(fn.trust)}`}>{fn.trust}</span>
+        {fn.cobol_coverage && <span className={`${s.chip} ${fn.cobol_coverage.ratio === 1 ? s.cGreen : s.cAmber}`}>{fn.cobol_coverage.covered}/{fn.cobol_coverage.total} COBOL statements executed</span>}
+        {fn.attribution && <span className={`${s.chip} ${fn.attribution === "direct" ? s.cRed : s.cAmber}`}>{fn.attribution === "direct" ? "Writes a differing field" : fn.attribution === "upstream" ? "Upstream suspect" : "Difference not attributable"}</span>}
         <span className={`${s.chip} ${fn.records.mismatched ? s.cRed : fn.records.total ? s.cGreen : s.cNeutral}`}>{fn.records.total ? `${fn.records.matched}/${fn.records.total} records matched` : "No records tested"}</span>
         {fn.sensitive && <span className={`${s.chip} ${s.cAmber}`}>Sensitive · signoff required</span>}
       </div>
@@ -72,7 +78,11 @@ function FunctionReview({ fn, busy, onDecision }: { fn: RunFunction; busy: boole
         <p>Model: <code>{fn.model_id || "Not reported"}</code><br />Prompt hash: <code className={s.digest}>{fn.prompt_hash || "Not reported"}</code></p>
       </div>
       <RecordDiffs diffs={fn.diffs} />
-      <JsonEvidence title="Branch coverage" value={fn.branch_coverage} />
+      {fn.cobol_coverage && fn.cobol_coverage.uncovered.length > 0 && <details className={f.details}>
+        <summary>COBOL statements never executed by the corpus ({fn.cobol_coverage.uncovered.length})</summary>
+        <ul>{fn.cobol_coverage.uncovered.map((item) => <li key={item.source_line}><code>{item.source_line}</code> {item.source}</li>)}</ul>
+      </details>}
+      <JsonEvidence title="Python branch coverage (informational; trust uses COBOL coverage)" value={fn.branch_coverage} />
       <JsonEvidence title="Surviving mutants" value={fn.mutants.survivors} />
       <JsonEvidence title="Translation assumptions" value={fn.assumptions} />
     </section>
@@ -141,7 +151,7 @@ export default function ReviewClient() {
       <aside className={s.rail} aria-label="Functions">
         <div className={s.railHead}><div><p className={s.railTitle}>{source?.name || `Run ${id}`}</p><p className={s.railSub}>{decided}/{functions.length} reviewed · {run?.result?.replayed ? "replay" : "server run"}</p></div></div>
         <ol className={s.plist}>{functions.map((item, i) => <li key={item.id}><button type="button" className={s.pitem} disabled={busy} aria-current={fn?.id === item.id ? "true" : undefined} onClick={() => setSelected(i)}>
-          <span className={s.pmain}><span className={s.pname}>{item.name}</span><span className={s.pchips}><span className={`${s.chip} ${item.records.mismatched ? s.cRed : s.cNeutral}`}>{item.records.mismatched} mismatches</span><span className={s.chip}>{item.trust}</span>{decisions[item.id] && <span className={`${s.chip} ${decisions[item.id] === "rejected" ? s.cRed : s.cBlue}`}>{decisions[item.id]}</span>}</span></span>
+          <span className={s.pmain}><span className={s.pname}>{item.name}</span><span className={s.pchips}><span className={`${s.chip} ${item.records.mismatched ? s.cRed : s.cNeutral}`}>{item.records.mismatched} mismatches</span><span className={`${s.chip} ${trustClass(item.trust)}`}>{item.trust}</span>{decisions[item.id] && <span className={`${s.chip} ${decisions[item.id] === "rejected" ? s.cRed : s.cBlue}`}>{decisions[item.id]}</span>}</span></span>
         </button></li>)}</ol>
         <div className={s.railFoot}><p className={s.railMeta}>Run {id}</p><Link href="/run" className="btn ghost sm">Run configuration</Link></div>
       </aside>
@@ -153,7 +163,7 @@ export default function ReviewClient() {
         {ready && !fn && <p className={f.empty}>This run returned no function evidence. Check the run ledger or start a new run.</p>}
         <section id="evidence" className={`${f.panel} ${s.realSection}`}>
           <h2>Run evidence and decision ledger</h2>
-          <div className={f.form}><p>Record parity: {run?.result ? `${run.result.matched}/${run.result.total} matched` : "Not available"}. Trust labels describe measured evidence, never certainty.</p><div className={f.actions}><button type="button" className="btn" disabled={!ready || busy} onClick={() => void exportPack()}>Download evidence ZIP</button></div></div>
+          <div className={f.form}><p>Record parity: {run?.result ? `${run.result.matched}/${run.result.total} matched` : "Not available"}{run?.result?.splits && Object.entries(run.result.splits).map(([split, item]) => ` · ${split} ${item.matched}/${item.total}`).join("")}{run?.result?.cobol_coverage && ` · COBOL coverage ${run.result.cobol_coverage.covered}/${run.result.cobol_coverage.total} statements`}. Held-out records are never shown to the repair step. Trust labels describe measured evidence, never certainty.</p><div className={f.actions}><button type="button" className="btn" disabled={!ready || busy} onClick={() => void exportPack()}>Download evidence ZIP</button></div></div>
           <JsonEvidence title={`Server ledger (${run?.ledger?.length ?? 0} entries)`} value={run?.ledger} />
           <JsonEvidence title={`Review decisions (${run?.decisions?.length ?? 0} entries)`} value={run?.decisions ?? []} />
         </section>
