@@ -174,7 +174,7 @@ class DisplayOracleTests(unittest.TestCase):
         command = ("import subprocess; "
                    "subprocess.run(['cobc','-x','-fixed','program.cbl','-o','oracle'],check=True); "
                    "subprocess.run(['./oracle'],check=True)")
-        with tempfile.TemporaryDirectory(prefix="display-", dir="/tmp/opencode") as directory:
+        with tempfile.TemporaryDirectory(prefix="display-") as directory:
             work = Path(directory)
             work.chmod(0o755)
             (work / "program.cbl").write_text(source)

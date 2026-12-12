@@ -10,18 +10,45 @@ from twinrun.diff import compare_records
 
 # The wrapper runs inside the container. No host interpreter executes generated code.
 WRAPPER = r"""
-import hashlib, json, os, pathlib, resource, shutil, subprocess, sys
+import hashlib, json, os, pathlib, resource, shutil, subprocess, sys, threading
 root = pathlib.Path('/work/job')
 shutil.copytree('/src', root, dirs_exist_ok=True)
 os.chdir(root)
 before = {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).digest() for p in root.rglob('*') if p.is_file()}
 resource.setrlimit(resource.RLIMIT_FSIZE, (4*1024*1024, 4*1024*1024))
+# GnuCOBOL statement trace streams through a FIFO and is aggregated to hit
+# counts, so trace volume never meets the file-size limit or the output cap.
+env, hits, trace_thread = dict(os.environ), {}, None
+if os.environ.get('TWINRUN_TRACE') == '1':
+    fifo = '/work/.twinrun-trace'
+    os.mkfifo(fifo)
+    env.update(COB_SET_TRACE='Y', COB_TRACE_FILE=fifo)
+    def collect():
+        source = ''
+        with open(fifo, 'r', errors='replace') as stream:
+            for line in stream:
+                if line.startswith('Source:'):
+                    source = os.path.basename(line.split("'")[1] if "'" in line else line[7:].strip())
+                elif 'Line:' in line:
+                    key = source + ':' + line.rsplit('Line:', 1)[1].strip()
+                    hits[key] = hits.get(key, 0) + 1
+    trace_thread = threading.Thread(target=collect, daemon=True)
+    trace_thread.start()
 with open('/work/.twinrun-stdout','wb') as out, open('/work/.twinrun-stderr','wb') as err:
     try:
-        p = subprocess.run(sys.argv[1:], stdout=out, stderr=err, timeout=25)
+        p = subprocess.run(sys.argv[1:], stdout=out, stderr=err, timeout=25, env=env)
         status, code = ('ok' if p.returncode == 0 else 'crash'), p.returncode
     except subprocess.TimeoutExpired:
         status, code = 'timeout', None
+trace = None
+if trace_thread is not None:
+    try:
+        # Wake a reader still waiting because the program never opened the trace.
+        os.close(os.open(fifo, os.O_WRONLY | os.O_NONBLOCK))
+    except OSError:
+        pass
+    trace_thread.join(5)
+    trace = {'hits': dict(hits), 'complete': not trace_thread.is_alive()}
 coverage = {}
 if pathlib.Path('/work/.coverage').exists():
     subprocess.run(['python','-m','coverage','json','--data-file=/work/.coverage','-o','/work/.coverage.json'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -41,7 +68,7 @@ for p in root.rglob('*'):
             status = 'output_limit'
 deleted = sorted(name for name in before if not (root / name).exists())
 print(json.dumps({'status':status,'exit_code':code,'deleted_files':deleted,'stdout':pathlib.Path('/work/.twinrun-stdout').read_bytes()[:1048576].decode('latin1'),
-                 'stderr':pathlib.Path('/work/.twinrun-stderr').read_bytes()[:1048576].decode('latin1'),'files':files,'coverage':coverage}))
+                 'stderr':pathlib.Path('/work/.twinrun-stderr').read_bytes()[:1048576].decode('latin1'),'files':files,'coverage':coverage,'trace':trace}))
 """
 
 
@@ -49,9 +76,10 @@ class Sandbox:
     def __init__(self, image="twinrun-runtime:local", timeout=30):
         self.image, self.timeout = image, timeout
 
-    def command(self, directory: Path, args: list[str], name: str) -> list[str]:
+    def command(self, directory: Path, args: list[str], name: str, trace: bool = False) -> list[str]:
         return [
             "docker", "run", "--rm", "--name", name, "--network=none",
+            *(["-e", "TWINRUN_TRACE=1"] if trace else []),
             "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
             "--memory=256m", "--memory-swap=256m", "--cpus=1", "--pids-limit=64",
             "--user=65534:65534", "--tmpfs", "/work:rw,exec,size=32m,mode=1777",
@@ -60,10 +88,11 @@ class Sandbox:
             self.image, "python", "-c", WRAPPER, *args,
         ]
 
-    def run(self, directory: Path, args: list[str]) -> dict:
+    def run(self, directory: Path, args: list[str], *, trace: bool = False) -> dict:
+        """Run args in the sandbox; trace=True collects GnuCOBOL statement hits."""
         name = "twinrun-" + uuid.uuid4().hex
         try:
-            process = subprocess.run(self.command(directory, args, name),
+            process = subprocess.run(self.command(directory, args, name, trace),
                                      capture_output=True, timeout=self.timeout)
         except subprocess.TimeoutExpired:
             subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=10)

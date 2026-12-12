@@ -68,16 +68,19 @@ def coverage_for_function(code: str, name: str, coverage: dict) -> tuple[bool, f
 
 class Pipeline:
     def __init__(self, name, source, copybooks, inputs, run_dir, *, public_source=False,
-                 config=None, replay=False, gateway=None, baseline=False, provenance=None):
+                 config=None, replay=False, gateway=None, baseline=False, provenance=None,
+                 holdout=None):
         from twinrun.ledger import Ledger
         if not public_source:
             raise ValueError("Confirm source is public, self-written or synthetic before processing")
         safe_name(name)
         self.name, self.source = name, source
         self.copybooks, self.inputs = dict(copybooks), dict(inputs)
-        for filename in [*copybooks, *inputs]:
+        # Held-out records never reach the repair prompt; they only judge the result.
+        self.holdout = dict(holdout or {})
+        for filename in [*copybooks, *inputs, *self.holdout]:
             safe_name(filename)
-        if len(source.encode()) > 1_000_000 or sum(len(v.encode()) for v in [*copybooks.values(), *inputs.values()]) > 5_000_000:
+        if len(source.encode()) > 1_000_000 or sum(len(v.encode()) for v in [*copybooks.values(), *inputs.values(), *self.holdout.values()]) > 5_000_000:
             raise ValueError("source or supporting files exceed size limit")
         self.root = Path(run_dir)
         self.root.mkdir(parents=True, exist_ok=True)
@@ -92,6 +95,8 @@ class Pipeline:
         })
         self.sandbox = Sandbox(self.config["image"], self.config["timeout"])
         self.analysis, self.metadata, self.code, self.result = None, [], "", None
+        self.oracles, self.holdout_comparison, self.holdout_python = {}, None, None
+        self.mutation_enabled = True
         self.stage = "queued"
         self.sample_provenance = provenance or {}
         self.state("queued")
@@ -120,17 +125,24 @@ class Pipeline:
         (self.root / "source.cbl").write_text(self.source)
         write_json(self.root / "request.json", {"name": self.name, "source": self.source,
                    "copybooks": self.copybooks, "inputs": self.inputs, "public_source": True})
-        digest = freeze_corpus(self.inputs, self.root / "corpus")
+        digest = self.freeze()
         write_json(self.root / "provenance.json", {
             **self.sample_provenance, "module": self.name,
             "source_sha256": hashlib.sha256(self.source.encode()).hexdigest(),
             "copybooks": {name: hashlib.sha256(value.encode()).hexdigest() for name, value in self.copybooks.items()},
-            "corpus_sha256": digest, "model_id": self.config["model"],
+            "corpus_sha256": digest, "holdout_sha256": self.holdout_digest, "model_id": self.config["model"],
             "translation_origin": "not_generated", "replayed": self.replay,
             "claim": "Parity on tested inputs only; not equivalence or production certification.",
         })
         self.ledger.record("analyze", status="ok", unit=self.name)
         return self.analysis
+
+    def freeze(self):
+        """Freeze the training corpus and, if present, the held-out corpus."""
+        self.oracles = {}
+        digest = freeze_corpus(self.inputs, self.root / "corpus")
+        self.holdout_digest = freeze_corpus(self.holdout, self.root / "holdout") if self.holdout else None
+        return digest
 
     def get_gateway(self):
         from twinrun.gateway import GeminiGateway
@@ -139,6 +151,7 @@ class Pipeline:
                 os.getenv("GEMINI_API_KEY", ""), self.config["model"],
                 attempts=self.config["max_attempts"], cache_dir=ROOT / ".cache/gemini",
                 ledger=self.ledger, pricing=self.config["pricing"], replay=self.replay,
+                timeout=self.config.get("request_timeout", 180),
             )
         return self.gateway
 
@@ -154,15 +167,46 @@ class Pipeline:
         row = next((event for event in reversed(rows) if event.get("unit") == unit and event.get("prompt_hash")), {})
         return {key: row.get(key) for key in ("model_id", "prompt_hash", "attempt")}
 
-    def generate_inputs(self, use_model=True):
-        """Validate proposed fixed-width text against seed widths before freezing."""
+    def generate_inputs(self, use_model=False):
+        """Extend the seed corpus with deterministic layout-driven records.
+
+        Every fourth generated record is held out: repair never sees it, and the
+        final verdict includes it. Model proposals (optional) join the training split.
+        """
         self.event("gen_inputs", status="started")
-        from twinrun.inputs import augment_inputs
-        self.inputs = augment_inputs(self.inputs, self.analysis, self.ask if use_model else None,
-                                     seed=self.config["seed"], ledger=self.ledger)
-        digest = freeze_corpus(self.inputs, self.root / "corpus")
+        from twinrun.corpus import generate_records, split_holdout
+        from twinrun.inputs import augment_inputs, line_mode, validate_records
+        inputs = dict(self.inputs)
+        if use_model:
+            inputs = augment_inputs(inputs, self.analysis, self.ask, seed=self.config["seed"], ledger=self.ledger)
+        layouts = self.analysis.get("input_layouts", {})
+        holdout, generated_any = {}, False
+        for name, content in inputs.items():
+            layout = layouts.get(name)
+            holdout[name] = content
+            if not layout:
+                self.ledger.record("gen_inputs", unit=name, status="skipped",
+                                   error="No resolved input layout; seed preserved without generation")
+                continue
+            line_sequential = line_mode(self.analysis, name)
+            seeds = validate_records(content, layout, line_sequential=line_sequential)
+            try:
+                generated = generate_records(layout, seeds, self.analysis, seed=self.config["seed"],
+                                             limit=self.config.get("max_generated_records", 400))
+            except ValueError as exc:
+                self.ledger.record("gen_inputs", unit=name, status="skipped", error=f"layout not generatable: {exc}")
+                continue
+            train, held = split_holdout(generated)
+            join = (lambda rows: "".join(r + "\n" for r in rows)) if line_sequential else "".join
+            inputs[name], holdout[name] = join(seeds + train), join(held)
+            generated_any = generated_any or bool(held)
+            self.ledger.record("gen_inputs", unit=name, status="ok", records=len(seeds) + len(train),
+                               holdout_records=len(held), generator="deterministic-boundary-v1")
+        self.inputs = inputs
+        self.holdout = holdout if generated_any else {}
+        digest = self.freeze()
         provenance = json.loads((self.root / "provenance.json").read_text())
-        provenance["corpus_sha256"] = digest
+        provenance["corpus_sha256"], provenance["holdout_sha256"] = digest, self.holdout_digest
         write_json(self.root / "provenance.json", provenance)
         self.ledger.record("gen_inputs", status="ok")
 
@@ -282,15 +326,38 @@ class Pipeline:
         provenance["translation_sha256"] = hashlib.sha256(self.code.encode()).hexdigest()
         write_json(self.root / "provenance.json", provenance)
 
-    def execute(self, code=None):
-        frozen_inputs = load_corpus(self.root / "corpus")
+    def _stage(self, folder: Path, split: str):
+        corpus = self.root / ("corpus" if split == "train" else "holdout")
+        for name, content in load_corpus(corpus).items():
+            (folder / name).write_bytes(content.encode("latin1"))
+
+    def run_oracle(self, split="train"):
+        """Compile the ORIGINAL source with its copybooks and run it, traced.
+
+        The oracle is not the analyzer's COPY expansion, so an expander defect
+        cannot make both sides agree. Results are cached per frozen corpus.
+        """
+        if split not in self.oracles:
+            with tempfile.TemporaryDirectory(prefix="twinrun-") as td:
+                stage = Path(td)
+                stage.chmod(0o755)
+                self._stage(stage, split)
+                (stage / "module.cbl").write_text(self.source)
+                books = stage / "copybooks"
+                books.mkdir()
+                for name, text in self.copybooks.items():
+                    (books / name).write_text(text)
+                self.oracles[split] = self.sandbox.run(stage, ["sh", "-c",
+                    "cobc -x -ftraceall -I copybooks -o /work/.twinrun-oracle module.cbl && /work/.twinrun-oracle"],
+                    trace=True)
+        return self.oracles[split]
+
+    def execute(self, code=None, split="train"):
+        oracle = self.run_oracle(split)
         with tempfile.TemporaryDirectory(prefix="twinrun-") as td:
             stage = Path(td)
             stage.chmod(0o755)
-            (stage / "module.cbl").write_text(self.analysis.get("expanded_source", self.source))
-            for name, content in frozen_inputs.items():
-                (stage / name).write_bytes(content.encode("latin1"))
-            oracle = self.sandbox.run(stage, ["sh", "-c", "cobc -x -o /work/.twinrun-oracle module.cbl && /work/.twinrun-oracle"])
+            self._stage(stage, split)
             (stage / "program.py").write_text(self.code if code is None else code)
             shutil.copytree(ROOT / "cobol_rt", stage / "cobol_rt", ignore=shutil.ignore_patterns("__pycache__"))
             (stage / "twinrun").mkdir()
@@ -318,6 +385,13 @@ class Pipeline:
         write_json(self.root / "diff/diff.json", comparison)
         if oracle["status"] == "environment_error" or python["status"] == "environment_error":
             raise RuntimeError("Sandbox environment failure: " + (oracle["stderr"] or python["stderr"])[:2000])
+        self.holdout_comparison = None
+        if self.holdout:
+            held_oracle, self.holdout_python, self.holdout_comparison = self.execute(split="holdout")
+            write_json(self.root / "diff/holdout_oracle.json", held_oracle)
+            write_json(self.root / "diff/holdout_python.json", self.holdout_python)
+            write_json(self.root / "diff/holdout.json", self.holdout_comparison)
+            self.ledger.record("diff", unit="holdout", status="ok" if self.holdout_comparison["parity"] else "failed")
         self.ledger.record("diff", status="ok" if comparison["parity"] else "failed",
                            error="" if comparison["parity"] else f"{oracle['status']}/{python['status']}")
         self.summarize([])
@@ -347,70 +421,136 @@ class Pipeline:
         return results
 
     def summarize(self, mutation_results):
+        from twinrun.coverage import cobol_coverage, differing_fields, merge_hits, suspects
         from twinrun.evidence import classify_function
         functions = []
         expanded = self.analysis.get("expanded_source", self.source).splitlines()
-        all_differences = [dict(item, output=name) for name, output in self.comparison["outputs"].items()
-                           for item in output["differences"]]
+        comparisons = [("train", self.comparison)] + ([("holdout", self.holdout_comparison)] if self.holdout_comparison else [])
+        all_differences = [dict(item, output=name, split=split) for split, comparison in comparisons
+                           for name, output in comparison["outputs"].items() for item in output["differences"]]
+        parity = all(comparison["parity"] for _, comparison in comparisons)
+        traces = [self.oracles[split].get("trace") for split in ("train", "holdout") if split in self.oracles]
+        coverage = cobol_coverage(self.analysis, merge_hits(*traces)) if any(traces) else None
+        fields, unattributed = set(), False
+        for _, comparison in comparisons:
+            more, unknown = differing_fields(comparison)
+            fields |= more
+            unattributed = unattributed or unknown
+        attribution = suspects(self.analysis, fields) if not parity else {"fields": [], "direct": [], "upstream": []}
+        attribution["unattributed_differences"] = unattributed and not parity
         for paragraph in self.analysis["paragraphs"]:
             name = paragraph["name"]
             pyname = function_name(name)
             metadata = next((m for m in self.metadata if m["name"] == name), {})
             start, end = paragraph.get("start", paragraph["line"]), paragraph.get("end", paragraph["line"])
             function = next((node for node in ast.walk(ast.parse(self.code)) if isinstance(node, ast.FunctionDef) and node.name == pyname), None)
-            reached, branches = coverage_for_function(self.code, pyname, self.python.get("coverage", {}))
+            python_reached, python_branches = coverage_for_function(self.code, pyname, (self.python or {}).get("coverage", {}))
+            paragraph_coverage = (coverage or {}).get("paragraphs", {}).get(name)
+            reached = bool(paragraph_coverage and paragraph_coverage["reached"])
+            ratio = paragraph_coverage["ratio"] if paragraph_coverage else None
             own_mutants = [m for m in mutation_results if m["function"] == pyname]
             survivors = [m for m in own_mutants if m["status"] != "killed"]
             sensitive = any(h.get("kind", h.get("class")) in {"ROUNDED", "TRUNC", "SIZE_ERROR", "SIGN", "DATE", "FILE_STATUS"}
                             and (h.get("paragraph") == name or start <= h.get("line", 0) <= end)
                             for h in self.analysis["hazards"])
             unsupported = any(u.get("paragraph") is None or start <= u["line"] <= end for u in self.analysis["unsupported"])
+            role = ("direct" if name in attribution["direct"] else "upstream" if name in attribution["upstream"]
+                    else "unattributed" if attribution["unattributed_differences"] else None)
+            # Module parity proves nothing per function when the module fails:
+            # direct writers of a differing field are FAILING; upstream suspects
+            # and everything else are unproven (None), never silently passing.
+            function_parity = True if parity else (False if role == "direct" else None)
             # Without mutation evidence we cannot award TESTED.
-            trust = classify_function(self.comparison["parity"], reached, branches,
+            trust = classify_function(function_parity, reached, ratio if ratio is not None else -1,
                                       len(survivors) if own_mutants else 1, unsupported=unsupported)
             functions.append({
                 "id": pyname, "name": name, "source_lines": [start, end],
                 "cobol": "\n".join(expanded[start-1:end]),
                 "python": ast.get_source_segment(self.code, function) if function else metadata.get("python", self.code),
-                "trust": trust, "sensitive": sensitive, "branch_coverage": branches,
-                "parity": self.comparison["parity"], "reached": reached,
+                "trust": trust, "sensitive": sensitive,
+                "cobol_coverage": paragraph_coverage, "coverage": ratio,
+                "branch_coverage": python_branches, "python_reached": python_reached,
+                "parity": function_parity, "reached": reached,
+                "attribution": role,
                 "survivors": len(survivors) if own_mutants else 1, "unsupported": unsupported,
                 "records": {"total": self.comparison["total"], "matched": self.comparison["matched"],
                             "mismatched": self.comparison["total"] - self.comparison["matched"]},
-                "record_attribution": "Whole-module corpus counts; per-record function tracing is not inferred.",
+                "record_attribution": "Module-level record counts. 'attribution' names data-flow suspects for differing fields, not proven causes.",
                 "mutants": {"killed": len(own_mutants)-len(survivors), "total": len(own_mutants), "survivors": survivors},
                 "diffs": all_differences, "assumptions": metadata.get("assumptions", []),
                 "explanation": metadata.get("explanation", f"Translated from COBOL lines {start}–{end}; inspect assumptions and execution evidence."),
                 "model_id": self.config["model"], "prompt_hash": metadata.get("prompt_hash", ""),
             })
-        self.result = {**self.comparison, "functions": functions, "replayed": self.replay,
+        splits = {split: {"parity": c["parity"], "matched": c["matched"], "total": c["total"]} for split, c in comparisons}
+        self.result = {**self.comparison, "parity": parity,
+                       "matched": sum(c["matched"] for _, c in comparisons),
+                       "total": sum(c["total"] for _, c in comparisons),
+                       "splits": splits, "cobol_coverage": coverage, "attribution": attribution,
+                       "functions": functions, "replayed": self.replay,
                        "claim": "Parity on tested inputs; not proof of equivalence.",
                        "baseline": self.baseline}
         write_json(self.root / "result.json", self.result)
         return self.result
 
+    def validate_candidate(self, response, previous_code):
+        """Apply the same static gates as translation to a whole-module proposal."""
+        candidate = validate_translation(response)["python"]
+        validate_module(candidate)
+        validate_file_widths(candidate, self.analysis)
+        names = lambda code: {n.name for n in ast.parse(code).body if isinstance(n, ast.FunctionDef)}
+        missing = names(previous_code) - names(candidate)
+        if missing:
+            raise ValueError("repair removed paragraph functions: " + ", ".join(sorted(missing)))
+        return candidate
+
     def repair(self, max_attempts=None):
+        """Bounded repair that learns from the training split only.
+
+        The prompt includes failing TRAINING records (with expected values). A
+        proposal is accepted on training evidence alone; held-out records are
+        never shown and only enter the final verdict, so special-casing the
+        visible records is exposed rather than rewarded.
+        """
+        from cobol_rt import API_REFERENCE
         self.event("repair", status="started")
         attempts = max_attempts if max_attempts is not None else self.config["max_repair_attempts"]
+        error = ""
         for attempt in range(attempts):
             if self.comparison["parity"]:
                 break
-            response = self.ask("Repair this complete Python translation using failing execution evidence. "
-                                "Use cobol_rt. Return JSON python/source_lines/assumptions; preserve paragraph function names. "
-                                "Do not invent passing results.\nSOURCE:\n" + self.source + "\nPYTHON:\n" + self.code
-                                + "\nDIFF:\n" + json.dumps(self.comparison)
-                                + "\nERROR:\n" + self.python["stderr"], stage="repair", unit=f"attempt-{attempt+1}")
-            proposal = validate_translation(response)["python"]
+            evidence = {key: self.comparison.get(key) for key in ("outputs", "matched", "total", "oracle_status", "python_status")}
+            response = self.ask(
+                "Repair this complete Python translation of the COBOL program using the failing execution evidence. "
+                "Fix the general rule, never special-case specific input values: other unseen records will be checked. "
+                "Use cobol_rt for all numeric and record semantics. Keep every existing function name. "
+                "Return JSON python/source_lines/assumptions.\n"
+                f"SOURCE (COPY expanded):\n{self.analysis.get('expanded_source', self.source)}\n"
+                f"DATA:\n{json.dumps(self.analysis.get('data', []))}\n"
+                f"RUNTIME API:\n{API_REFERENCE}\nPYTHON:\n{self.code}\n"
+                f"FAILING TRAINING EVIDENCE:\n{json.dumps(evidence)}\n"
+                f"ERROR:\n{(self.python or {}).get('stderr', '')}"
+                + (f"\nPREVIOUS PROPOSAL REJECTED: {error}" if error else ""),
+                stage="repair", unit=f"attempt-{attempt+1}")
+            try:
+                proposal = self.validate_candidate(response, self.code)
+            except ValueError as exc:
+                error = str(exc)
+                self.ledger.record("repair", attempt=attempt+1, status="rejected", error=error[:500])
+                continue
             oracle, python, comparison = self.execute(proposal)
             previous_bad = {(name, d["record"]) for name, output in self.comparison["outputs"].items() for d in output["differences"]}
             new_bad = {(name, d["record"]) for name, output in comparison["outputs"].items() for d in output["differences"]}
             accept = python["status"] == "ok" and new_bad <= previous_bad and (comparison["parity"] or len(new_bad) < len(previous_bad))
+            error = "" if accept else "proposal regressed or did not improve training records"
             self.ledger.record("repair", attempt=attempt+1, status="ok" if accept else "rejected")
             if accept:
-                self.code, self.oracle, self.python, self.comparison = proposal, oracle, python, comparison
+                self.code = proposal
+                for item in self.metadata:
+                    item["repaired"] = True
                 self.save_translation("gemini-repaired")
                 self.diff()
-                self.mutate()
+                if self.mutation_enabled:
+                    self.mutate()
         return self.result
 
     def report(self):
@@ -422,15 +562,17 @@ class Pipeline:
         self.ledger.export_csv(self.root / "ledger.csv")
         return report
 
-    def run(self, *, mutation=True, repair=True, generate_inputs=False, translation=None, stop_after=None):
+    def run(self, *, mutation=True, repair=True, generate_inputs=True, model_inputs=False,
+            translation=None, stop_after=None):
         started = time.monotonic()
+        self.mutation_enabled = mutation
         try:
             self.prepare()
             if stop_after == "analyze":
                 self.state("completed")
                 return self.analysis
             if generate_inputs or stop_after == "gen-inputs":
-                self.generate_inputs(use_model=(self.replay or bool(os.getenv("GEMINI_API_KEY"))) and not self.baseline)
+                self.generate_inputs(use_model=model_inputs and not self.baseline)
             if stop_after == "gen-inputs":
                 self.state("completed")
                 return {"corpus": str(self.root / "corpus")}

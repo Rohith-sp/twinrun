@@ -121,3 +121,43 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(result["matched"], 1)
             self.assertEqual(result["functions"][0]["trust"], "PARTIAL")
             self.assertTrue((Path(td) / "report.html").exists())
+
+
+class RepairTests(unittest.TestCase):
+    def make(self, folder):
+        pipeline = Pipeline("fee.cbl", SOURCE, {}, {"input.dat": "001\n"}, folder, public_source=True,
+                            holdout={"input.dat": "777\n"})
+        pipeline.prepare()
+        pipeline.code = "def main_para(state):\n    return 1\n"
+        failing = {"parity": False, "matched": 0, "total": 1, "oracle_status": "ok", "python_status": "ok",
+                   "outputs": {"out.dat": {"matched": 0, "total": 1, "differences": [
+                       {"record": 1, "expected": "TRAIN-EXPECTED", "actual": "x"}]}}}
+        pipeline.comparison, pipeline.python = failing, {"stderr": "", "coverage": {}}
+        pipeline.holdout_comparison = {**failing, "outputs": {"out.dat": {"matched": 0, "total": 1, "differences": [
+            {"record": 1, "expected": "HOLDOUT-SECRET", "actual": "x"}]}}}
+        return pipeline
+
+    def test_repair_prompt_uses_expanded_source_and_never_holdout_records(self):
+        with tempfile.TemporaryDirectory() as td:
+            pipeline = self.make(Path(td))
+            prompts = []
+            def ask(prompt, **kwargs):
+                prompts.append(prompt)
+                return {"python": "def other(state):\n    return 1\n", "source_lines": [1, 1], "assumptions": []}
+            with patch.object(pipeline, "ask", side_effect=ask), patch.object(pipeline, "execute") as execute:
+                pipeline.repair(max_attempts=2)
+            self.assertTrue(prompts)
+            self.assertIn("TRAIN-EXPECTED", prompts[0])
+            self.assertNotIn("HOLDOUT-SECRET", "".join(prompts))
+            self.assertIn("SOURCE (COPY expanded)", prompts[0])
+            # The proposal dropped main_para: rejected by validation, never executed.
+            execute.assert_not_called()
+            self.assertIn("removed paragraph functions", prompts[1])
+
+    def test_holdout_corpus_is_frozen_separately(self):
+        with tempfile.TemporaryDirectory() as td:
+            pipeline = self.make(Path(td))
+            self.assertEqual((Path(td) / "holdout/input.dat").read_text(), "777\n")
+            self.assertEqual((Path(td) / "corpus/input.dat").read_text(), "001\n")
+            provenance = json.loads((Path(td) / "provenance.json").read_text())
+            self.assertTrue(provenance["holdout_sha256"])
