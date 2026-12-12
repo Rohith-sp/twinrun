@@ -71,9 +71,9 @@ export async function startRun(s: Settings, sub: Submission): Promise<string> {
   return r.id;
 }
 export const runState = (s: Settings, id: string) =>
-  getJson<{ status: Bundle["status"]; stage: string; error?: string }>(api(s, `/runs/${id}`), { cache: "no-store" });
-export const liveBundle = (s: Settings, id: string) => getJson<Bundle>(api(s, `/runs/${id}/bundle`), { cache: "no-store" });
-export const packUrl = (s: Settings, id: string) => api(s, `/runs/${id}/pack`);
+  getJson<{ status: Bundle["status"]; stage: string; error?: string }>(api(s, `/runs/${encodeURIComponent(id)}`), { cache: "no-store" });
+export const liveBundle = (s: Settings, id: string) => getJson<Bundle>(api(s, `/runs/${encodeURIComponent(id)}/bundle`), { cache: "no-store" });
+export const packUrl = (s: Settings, id: string) => api(s, `/runs/${encodeURIComponent(id)}/pack`);
 
 export type ModelInfo = { id: string; label?: string; context?: number };
 export async function fetchModels(s: Settings): Promise<ModelInfo[]> {

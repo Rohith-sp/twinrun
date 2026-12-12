@@ -38,7 +38,7 @@ function Matrix({ index, module, onOpen }: Props) {
   const configs = CONFIG_ORDER.filter((c) => rows.some((r) => r.config === c));
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <p className={s.note} style={{ margin: 0 }}>Each cell is one independent model sample judged on the same frozen corpus ({rows[0]?.total ?? "—"} records, a quarter held out). Open a cell to walk its job steps.</p>
+      <p className={s.note} style={{ margin: 0 }}>These are the live-model samples exported to this dashboard, a subset of the full evaluation. The complete table, including the fixture-replay runs and every API failure, is in <code>eval/results/README.md</code>; the two can differ on a given sample. Each cell is one independent model sample judged on the same frozen corpus ({rows[0]?.total ?? "—"} records, a quarter held out). Open a cell to walk its job steps.</p>
       <div className={s.tableWrap} style={{ maxHeight: "none" }}>
         <table className={s.table}>
           <thead><tr><th>configuration</th>{seeds.map((sd) => <th key={sd}>sample {sd}</th>)}<th>full parity</th></tr></thead>

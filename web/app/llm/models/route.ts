@@ -1,4 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { lookup } from "node:dns/promises";
+import net from "node:net";
 import { PRESETS, type PresetId } from "@/components/dashboard/providers";
 
 /**
@@ -31,6 +33,9 @@ export async function POST(request: Request) {
     if (url.protocol !== "https:" && !(local && process.env.NODE_ENV === "development")) {
       return Response.json({ error: "The base URL must use https. Local proxies work when the dashboard runs locally." }, { status: 400 });
     }
+    if (!(local && process.env.NODE_ENV === "development") && !(await isPublicHost(url.hostname))) {
+      return Response.json({ error: "The base URL must resolve to a public address." }, { status: 400 });
+    }
   }
   if (!apiKey && !preset.keyOptional) return Response.json({ error: "Enter an API key first." }, { status: 400 });
   try {
@@ -40,6 +45,29 @@ export async function POST(request: Request) {
   } catch (error) {
     return Response.json({ error: describe(error, apiKey) }, { status: 502 });
   }
+}
+
+/** True when every address the host resolves to is publicly routable (blocks loopback, private, link-local, metadata). */
+async function isPublicHost(hostname: string): Promise<boolean> {
+  const host = hostname.replace(/^\[|\]$/g, "");
+  try {
+    const addrs = net.isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
+    return addrs.length > 0 && addrs.every((a) => isPublicIp(a.address));
+  } catch {
+    return false;
+  }
+}
+
+function isPublicIp(ip: string): boolean {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split(".").map(Number);
+    return !(a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 192 && b === 0));
+  }
+  const v = ip.toLowerCase();
+  const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped) return isPublicIp(mapped[1]);
+  return !(v === "::" || v === "::1" || v.startsWith("fe8") || v.startsWith("fe9") || v.startsWith("fea") || v.startsWith("feb") || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("ff"));
 }
 
 type Model = { id: string; label?: string; context?: number };

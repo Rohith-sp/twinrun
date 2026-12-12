@@ -188,6 +188,26 @@ Interpretation, without overclaiming:
 
 Branch `audit-fixes` holds the audit fixes. Items below are what is left.
 
+### Done since the review (this round)
+
+- Live tab: paste, edit or upload your own COBOL; Python appears beside it when translation finishes.
+  Polling stops on unmount and after 5 failures. Uploads keep their bytes.
+- SSRF guard: a custom LLM base URL (backend `POST /api/runs` and the web `/llm/models` route) must
+  be https and resolve only to public addresses. Residual risk: DNS rebinding between the check and
+  the request; put the backend behind an egress allowlist when hosted.
+- Dashboard: model fetch no longer overwrites newer settings; index load cancels on unmount; a missing
+  live run shows a message instead of a permanent skeleton; run ids are URL-encoded.
+- Comparison grid is labelled as the live-model subset. The full table is `eval/results/README.md`.
+
+### Left for the hosting person (in order)
+
+1. VM with Docker; `make` the runtime image `twinrun-runtime:local`; run the API (`uvicorn`) under a service manager.
+2. Reverse proxy with HTTPS; inject `X-Review-Token`; set `TWINRUN_REVIEW_TOKEN`, `TWINRUN_CORS_ORIGINS` (the Vercel origin); rate-limit `/api/runs`.
+3. Backend env: `GEMINI_API_KEY`, `GEMINI_MODEL`, `TWINRUN_PRICE_INPUT_PER_M`, `TWINRUN_PRICE_OUTPUT_PER_M`. Never in Vercel.
+4. Vercel project root `web`, env `TWINRUN_API_URL` = backend URL, then redeploy (baked at build time).
+5. Smoke test: Live tab with a key, run M1, open the step view; confirm the sandbox runs with no network.
+6. Re-run the evaluation live to refresh tokens and M2, then rebuild the demo data (`make dashboard-data`).
+
 ### Hosting plan (Vercel)
 
 - Vercel can host only the Next.js app in `web/` (set the project root to `web`).

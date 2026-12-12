@@ -24,7 +24,10 @@ export function Live({ index, settings, setSettings, onBundle }: Props) {
   const [running, setRunning] = useState<{ id: string; bundle: Bundle | null } | null>(null);
   const [error, setError] = useState("");
   const p = preset(settings.preset);
-  const update = (patch: Partial<Settings>) => { const next = { ...settings, ...patch }; setSettings(next); saveSettings(next); };
+  // update() may run after an await (model fetch): read the newest settings, not the render's copy.
+  const latest = useRef(settings);
+  useEffect(() => { latest.current = settings; }, [settings]);
+  const update = (patch: Partial<Settings>) => { const next = { ...latest.current, ...patch }; latest.current = next; setSettings(next); saveSettings(next); };
 
   useEffect(() => {
     let on = true;

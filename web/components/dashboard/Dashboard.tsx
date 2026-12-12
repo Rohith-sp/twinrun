@@ -31,7 +31,9 @@ export default function Dashboard() {
   const [settings, setSettings] = useState<Settings>(() => (typeof window === "undefined" ? DEFAULT_SETTINGS : loadSettings()));
 
   useEffect(() => {
+    let on = true;
     loadIndex().then((idx) => {
+      if (!on) return;
       setIndex(idx);
       const h = readHash();
       const first = h.run && (idx.runs.some((r) => r.key === h.run) || idx.offline.some((o) => o.key === h.run)) ? h.run : `${Object.keys(idx.modules)[0]}.B0.0`;
@@ -39,7 +41,8 @@ export default function Dashboard() {
       setRunKey(first);
       if (h.view === "compare" || h.view === "live" || h.view === "legend") setView({ kind: h.view });
       else if (h.view && STEP_ORDER.some((x) => x.id === h.view)) setView({ kind: "step", id: h.view as StepId });
-    }).catch((e) => setIndexError(e instanceof Error ? e.message : String(e)));
+    }).catch((e) => on && setIndexError(e instanceof Error ? e.message : String(e)));
+    return () => { on = false; };
   }, []);
 
   useEffect(() => {
@@ -163,7 +166,7 @@ export default function Dashboard() {
           )}
           {index && view.kind === "legend" && <Legend />}
           {index && view.kind === "step" && (
-            bundleError ? <div className={s.alert}>{bundleError}</div> : !bundle ? <Skeleton lines={10} /> : (
+            bundleError ? <div className={s.alert}>{bundleError}</div> : !bundle ? (runKey.startsWith("live:") ? <div className={s.alert}>This live run is no longer in this tab. Start it again from Run with your key, or pick a recorded run.</div> : <Skeleton lines={10} />) : (
               <>
                 <JobCard bundle={bundle} runKey={runKey} rc={rc} />
                 <div className={s.section}>
