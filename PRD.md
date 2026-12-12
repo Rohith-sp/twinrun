@@ -6,8 +6,8 @@
 | **Event** | CODERED'26, Track 01 (Gemini AI & Google Cloud), Niveus Solutions / NTT DATA Google Cloud BU, PS 01 |
 | **Direction** | 01, Legacy batch translation |
 | **Team** | Quantum Pickels (team leader: Rohith S Panchamukhi) |
-| **Status** | Draft v0.1 for Round 2 build |
-| **Date** | 8 December 2026 |
+| **Status** | v0.2 (12 Dec 2026): harness-first revision after plan audit and code review |
+| **Date** | 8 December 2026 (v0.1), 12 December 2026 (v0.2) |
 | **Finals** | 28–29 December 2026, BMSIT&M, Bengaluru |
 | **Related** | Round 1 slides (`TwinRun_CODERED26.pptx`), internal reference PDF (`Proofline_Architecture.pdf`, reference only) |
 
@@ -19,11 +19,13 @@
 
 TwinRun helps a modernization engineer decide whether an AI-translated COBOL batch program can be merged. Gemini translates the program to Python one paragraph at a time. TwinRun then runs the original COBOL (compiled with GnuCOBOL) and the Python translation on identical input files and compares the output record by record. The verdict on every function comes from executing code, never from a model. A human reviews each function with its evidence and accepts, edits or rejects it.
 
-Three ideas make it different from "ask an LLM to translate this":
+**Positioning.** Translating COBOL with an LLM is now a commodity. Knowing whether the translation is right is not. TwinRun is a **verification harness first** (`twinrun verify` checks any Python candidate, whoever or whatever wrote it) and a Gemini translation pipeline second. The ideas that make it different from "ask an LLM to translate this":
 
-1. **A tested runtime as the translation target.** Gemini writes control flow. All numeric and record work goes through `cobol_rt`, a Python library that reproduces COBOL semantics (PIC fields, ROUNDED, size errors, packed decimal, record codecs) and is itself tested against GnuCOBOL. Whole classes of silent drift are removed by construction.
-2. **Tests aimed at known traps.** A static hazard map finds the lines where COBOL and Python disagree. Gemini generates input records that hit those lines (ties, field maximums, negative signs, bad dates). Random input mostly misses them.
-3. **Tests that are themselves tested.** TwinRun injects faults into the Python and reports how many the corpus catches. A passing suite that catches no faults is weak, and the report says so.
+1. **Inputs that don't depend on predicting the bug.** The oracle is executable, so any record where outputs differ is a defect. The corpus is generated deterministically from the copybook layout (field boundaries, harvested literals, seeded random combinations), extended by Gemini records that reach COBOL statements nothing has executed yet. Hazards inform review; they don't limit testing.
+2. **Coverage measured on the COBOL, not the translation.** GnuCOBOL statement traces show which parts of the original program the corpus exercised. A translation that drops a branch can't inflate its own coverage.
+3. **A split between what the model sees and what judges it.** Repair sees failing training records only; held-out records decide the verdict.
+4. **A tested runtime as the translation target.** Field data, numeric and record semantics go through `cobol_rt` (`decimal`-based, conformance-tested against GnuCOBOL). Gemini writes the control flow.
+5. **Localised evidence.** Differing output fields are traced to the paragraphs that write them.
 
 Generated code is a proposal. TwinRun reports parity on tested inputs. It does not claim equivalence and does not certify anything for production.
 
@@ -152,11 +154,12 @@ Priority uses MoSCoW. "Must" items are required for the demo.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-T1 | For each hazard site, ask Gemini for records that stress it (ties, field maximums and minimums, negative signs, zero, bad dates, short or overlong fields). | Should |
+| FR-T1 | Coverage-guided Gemini inputs: given the COBOL statements the corpus never executed (from the oracle trace), ask Gemini for records that reach them. Keep a proposal only if oracle coverage rises. | Should (built) |
 | FR-T2 | Validate every generated record against the copybook layout before use. Invalid records are dropped and counted in the ledger. | Must (if T1 built) |
 | FR-T3 | Freeze and hash the corpus (user seed plus generated records) per run. | Must |
 | FR-T4 | Allow the user to supply seed records, and to add or remove generated records. | Should |
-| FR-T5 | Seeded deterministic fallback: boundary-value generator without an LLM, so the harness works when the API is down. | Should |
+| FR-T5 | **Primary corpus**: deterministic generator from the copybook layout (per-field boundaries, literals from the PROCEDURE DIVISION, seeded random combinations). No LLM, and independent of the hazard map. | Must (built) |
+| FR-T6 | Hold out every fourth generated record. Repair never sees held-out records; the verdict includes them. | Must (built) |
 
 ### 6.3 Translate (Gemini)
 
@@ -172,10 +175,11 @@ Priority uses MoSCoW. "Must" items are required for the demo.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-D1 | Compile the original with GnuCOBOL and run it on the corpus as the oracle. Capture output files, exit status and `DISPLAY` output. | Must |
+| FR-D1 | Compile the **original** source with its copybook directory under GnuCOBOL (`-ftraceall`) and run it on the corpus as the oracle. Capture output files, exit status, `DISPLAY` output and the statement trace. | Must (built) |
 | FR-D2 | Run the Python translation on the same input files. | Must |
 | FR-D3 | Compare outputs record by record. Report identical count, differing records, and for each difference the field, expected value and actual value. | Must |
-| FR-D4 | Measure branch coverage of the Python with coverage.py under the corpus. | Must |
+| FR-D4 | Measure statement coverage of the **COBOL oracle** from the GnuCOBOL trace, per paragraph. Python coverage is informational only (it's circular: missing logic can't be uncovered). | Must (built) |
+| FR-D7 | Attribute each differing output field to the paragraphs that write it (direct) and to their data-flow inputs (upstream suspects). | Must (built) |
 | FR-D5 | Run both B0 and TwinRun through the same runner and the same corpus. | Must |
 | FR-D6 | Enforce per-run timeouts and resource limits. A hang or crash in either program is a recorded result, not a pipeline failure. | Must |
 
@@ -183,7 +187,7 @@ Priority uses MoSCoW. "Must" items are required for the demo.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-M1 | Inject faults into the translated Python using the operator set in section 8.4 and rerun the corpus per mutant. | Should |
+| FR-M1 | Inject faults into the translated Python using the operator set in section 8.4 and rerun the corpus per mutant (oracle cached per corpus). | Could (built, capped at 12) |
 | FR-M2 | Report mutation score = killed mutants / total non-equivalent mutants, listing survivors with line numbers. | Should |
 | FR-M3 | Survivors downgrade the affected function's trust label to PARTIAL. | Should |
 
@@ -199,7 +203,7 @@ Priority uses MoSCoW. "Must" items are required for the demo.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-R1 | For a failing paragraph, send the failing record(s), COBOL lines, current Python and the diff to Gemini and request a patch plus rationale as JSON. | Should |
+| FR-R1 | Send failing **training** records, the COPY-expanded source, data, runtime API and current Python to Gemini; request a full-module proposal. Held-out records are never sent. The proposal passes the same static gates as translation. | Should (built) |
 | FR-R2 | At most N attempts per paragraph (default 3, configurable). Every attempt is logged. | Should |
 | FR-R3 | A repair counts only after it passes the differential run and mutation check again. A repair that regresses previously passing records is rejected. | Should |
 | FR-R4 | After N attempts, stop and mark the paragraph UNTESTED with the unresolved diff attached. | Should |
@@ -326,9 +330,10 @@ Labels are computed per function from run data. A function may carry SENSITIVE i
 
 | Label | Rule |
 |---|---|
-| **TESTED** | Parity on every corpus record that exercises the function, all its branches reached, and no surviving mutants in it |
-| **PARTIAL** | Parity holds, but some branches were never reached or some injected faults survived |
-| **UNTESTED** | No test reached the function, or a difference remains, or unsupported constructs are present |
+| **TESTED** | Parity on all training and held-out records, every COBOL statement of the paragraph executed by the oracle, no surviving mutants in it |
+| **PARTIAL** | Parity holds, but some COBOL statements were never executed or some injected faults survived |
+| **FAILING** | Outputs differ and the paragraph directly writes a differing field (data-flow suspect, not a proven cause) |
+| **UNTESTED** | No evidence, unsupported constructs, or a failing module in which the paragraph is not a direct writer |
 | **SENSITIVE** | Function contains a hazard site of class ROUNDED, TRUNC, SIZE_ERROR, SIGN, DATE or FILE_STATUS. Always requires human sign-off |
 
 ### 8.6 Gemini gateway
@@ -365,13 +370,16 @@ Failures and retries are never filtered out of any reported table.
 
 A single Gemini prompt ("translate this COBOL program to Python") using the same model, same input files, same token budget and same runner as TwinRun. Its stated limitation: no helper runtime, no targeted tests, no checking loop. B0 is run five times per module with fixed seeds and all runs are reported.
 
-B1 (manual review time) is measured on one team member and labelled n=1. It is reported as an anecdote, not a statistic.
+**B1** is B0 plus the same oracle-driven repair loop (no `cobol_rt`). B0 → B1 → TwinRun separates what the loop contributes from what the runtime contributes. Every configuration is judged on the same generated corpus, and each seed is a separate model sample (sampling temperature, seed in the request).
+
+**H1** (manual review time) is measured on one team member and labelled n=1. It is reported as an anecdote, not a statistic.
 
 ## 9. Interfaces
 
 ### 9.1 CLI (Must)
 
 ```
+twinrun verify   <module.cbl> --candidate <file.py>         # THE HARNESS: any candidate, no model
 twinrun analyze  <module.cbl> --copybooks <dir>            # analysis.json + hazard map
 twinrun gen-inputs <module> --seed <file>                   # frozen corpus
 twinrun translate <module>                                  # python + cobol_rt calls
@@ -382,6 +390,7 @@ twinrun run <module>                                        # full pipeline
 twinrun baseline <module>                                   # B0 on same runner
 twinrun report <module>                                     # regenerate evidence pack
 make eval                                                   # all modules, all configs, 5 runs each
+make demo                                                   # offline B0 vs TwinRun on recorded M1 outputs
 ```
 
 All commands accept `--replay` (cache only, no network) and the config file path.
@@ -487,8 +496,9 @@ Source, licence and commit hash for both go in the provenance manifest. Licence 
 |---|---|
 | B0 | One-shot Gemini translation, no `cobol_rt`, no targeted tests, no loop. Same model, inputs, token budget |
 | TwinRun | Full pipeline with the repair loop on |
+| B1 | B0 plus the oracle-driven repair loop, no `cobol_rt` |
 | TwinRun-no-repair | Ablation: pipeline without repair, to show the repair loop's contribution (Should) |
-| B1 | Manual review time on one team member, n=1 |
+| H1 | Manual review time on one team member, n=1 |
 
 ### 12.3 Protocol
 
@@ -504,9 +514,9 @@ Source, licence and commit hash for both go in the provenance manifest. Licence 
 |---|---|---|---|---|
 | Output parity | Identical records / total records over seed plus generated corpus | Core correctness claim | measure | measure |
 | Divergences by hazard class | Diff count grouped by ROUNDED, TRUNC, PACKED, DATE, SIGN | Shows which traps B0 falls into | measure | measure |
-| Hazard detection | Precision and recall against planted hazards in M1 | Checks the analyzer itself | n/a | measure |
 | Mutation score | Injected faults caught / injected | Strength of the safety net | n/a | measure |
-| Branch coverage | coverage.py on the Python under the corpus | How much behaviour was exercised | measure | measure |
+| COBOL statement coverage | GnuCOBOL trace of the oracle under the corpus | How much of the original program was exercised (same for every config) | measure | measure |
+| Held-out parity | Identical records on held-out records only | Detects repairs that special-case visible records | measure | measure |
 | Manual fixes | Edits a reviewer makes before parity is reached | Reviewer effort | measure | measure |
 | Functions needing manual inspection | Count of functions labelled other than TESTED, plus all SENSITIVE | Reviewer effort | n/a | measure |
 | Repair attempts | Count per paragraph, from ledger | Cost of reaching parity | n/a | measure |
@@ -581,18 +591,8 @@ twinrun/
   web/                   Next.js review UI and landing page (the real front end)
 ```
 
-### 15.2 Language decision: Python core, no Rust
-
-The backend stays in Python (FastAPI). Rust was considered for speed and rejected for v1:
-
-- Run time is dominated by Gemini calls (seconds each) and by GnuCOBOL and generated-Python subprocesses. A Rust harness would only launch them.
-- The record-by-record diff over thousands of records takes milliseconds in Python.
-- `cobol_rt` is a Python library the generated code imports, so the pipeline is Python end to end.
-- Time to finals is short and the team's fastest path is Python.
-
-Revisit only if profiling shows a hot spot (most likely mutation runs with many mutants). Then replace that one function with a Rust extension (PyO3), not the whole backend.
-
 ### 15.2 Brief compliance matrix
+
 
 | Brief requirement | Where satisfied |
 |---|---|
@@ -614,16 +614,15 @@ Revisit only if profiling shows a hot spot (most likely mutation runs with many 
 
 ## 16. Plan to finals
 
-Today is 8 December 2026 and finals are 28–29 December, so about 20 days. Dates are targets and the team adjusts weekly.
+Status on 12 December 2026: the pipeline, sandbox, gateway, analyzer, `cobol_rt`, API and review UI exist (branch `twinrun-completion`, merged), and the review fixes are on `fix/review-findings`. Remaining:
 
 | Window | Milestone | Exit criterion |
 |---|---|---|
-| 8–10 Dec | Repo, Docker with GnuCOBOL, M1 written, parser spike decision | `docker run` compiles and runs M1 under GnuCOBOL |
-| 10–14 Dec | Analyze (parser, call graph, hazards), `cobol_rt` core, ledger, Gemini gateway with cache and 429 handling | Hazard detection measured on M1; gateway tested with forced 429 |
-| 14–18 Dec | Translator, differential harness, B0 | End-to-end parity number for B0 and TwinRun on M1 |
-| 18–22 Dec | Input generation, trust labels, mutation, repair loop, M2 (CardDemo) | First full 5-run evaluation on M1; M2 attempted |
-| 22–25 Dec | Review (UI or static report plus decision log), evidence pack, README | `make eval` reproduces tables from clean clone |
-| 25–27 Dec | Re-check model availability and limits in AI Studio, final runs, demo rehearsal, record backup demo (labelled), freeze cache | Demo rehearsed twice; all runs in ledger |
+| 12–14 Dec | Live `make eval` on M1 with the generated corpus: B0, B1, TwinRun, no-repair × 5 samples | Table with held-out parity per config, all runs retained |
+| 14–18 Dec | M2: extend `cobol_rt` (BINARY/COMP, group REDEFINES) only as far as CBCUS01C needs; re-run B0 with the 180 s timeout; measure `--model-inputs` coverage gain | M2 numbers, even if negative |
+| 18–22 Dec | Practitioner feedback (one engineer), demo script around `make demo` plus a live run, slides from the measured table | Script rehearsed once |
+| 22–25 Dec | Hardening, README and evidence pack polish, freeze the cache for replay | `make eval --replay` reproduces tables offline |
+| 25–27 Dec | Re-check model IDs and limits, final runs, record labelled backup demo, rehearse twice | Demo runs offline from cache |
 
 Build order if time runs short, from the Round 1 plan:
 
