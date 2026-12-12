@@ -1,221 +1,246 @@
 ---
-name: TwinRun dashboard
-description: A translation run read as a batch job log, step by step, with condition codes.
+name: TwinRun
+description: A shared blue product identity for translation verification and its evidence.
 colors:
-  paper: "#fbfcf9"
-  paper-2: "#f1f6ee"
-  green-bar: "#e5efdf"
-  green-bar-strong: "#cfe1c5"
-  ink: "#13261c"
-  ink-2: "#3a4f42"
-  ink-3: "#5a6e61"
-  rule: "#c3d3bf"
-  rule-strong: "#93ab8f"
-  fanfold: "#1c4430"
-  fanfold-deep: "#143424"
-  fanfold-ink: "#eef5ec"
-  fanfold-ink-2: "#b8cfbd"
-  fanfold-line: "#2d5a43"
-  ribbon-red: "#b3261e"
-  ribbon-red-bg: "#fbe8e5"
-  inspect-amber: "#7d5200"
-  inspect-amber-bg: "#fbf0d6"
-  clean-green: "#1d6a39"
-  clean-green-bg: "#e1f1e3"
-  guide-blue: "#1c4f9c"
-  guide-blue-bg: "#e6eefa"
+  bg: "#f5f8fd"
+  surface: "#ffffff"
+  surface-2: "#eef3fb"
+  ink: "#0b1b3a"
+  muted: "#5b6b86"
+  line: "#dbe4f3"
+  blue: "#1a6bff"
+  blue-deep: "#0a4fd6"
+  blue-soft: "rgba(26, 107, 255, .10)"
+  green: "#16713d"
+  green-soft: "#e3f6ec"
+  red: "#b42332"
+  red-soft: "#fde8ea"
+  amber: "#805611"
+  amber-soft: "#fdf3dc"
+  bar: "#f8fafd"
+  bar-strong: "#eaf1ff"
+  ink-2: "#3e506c"
+  rule-strong: "#c6d3e6"
+  blue-bg: "#edf3ff"
 typography:
+  display:
+    fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif'
+    fontSize: "clamp(40px, 5vw, 68px)"
+    fontWeight: 700
+    lineHeight: 1.08
+    letterSpacing: "-0.035em"
   headline:
-    fontFamily: "Archivo, system-ui, sans-serif"
+    fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif'
     fontSize: "26px"
     fontWeight: 700
     lineHeight: 1.2
     letterSpacing: "-0.015em"
   title:
-    fontFamily: "Archivo, system-ui, sans-serif"
+    fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif'
     fontSize: "19px"
     fontWeight: 700
     lineHeight: 1.3
     letterSpacing: "-0.01em"
-  section:
-    fontFamily: "Archivo, system-ui, sans-serif"
-    fontSize: "15px"
-    fontWeight: 600
-    lineHeight: 1.3
   body:
-    fontFamily: "Archivo, system-ui, sans-serif"
+    fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif'
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.5
-    fontFeature: "\"tnum\" 1"
   label:
-    fontFamily: "Archivo, system-ui, sans-serif"
+    fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif'
     fontSize: "12px"
     fontWeight: 600
-  data:
-    fontFamily: "JetBrains Mono, ui-monospace, Menlo, monospace"
+  code:
+    fontFamily: 'JetBrains Mono, ui-monospace, "SFMono-Regular", Menlo, monospace'
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.55
   condition-code:
-    fontFamily: "JetBrains Mono, ui-monospace, Menlo, monospace"
-    fontSize: "12px"
-    fontWeight: 600
+    fontFamily: 'JetBrains Mono, ui-monospace, "SFMono-Regular", Menlo, monospace'
+    fontSize: "11px"
+    fontWeight: 500
 rounded:
-  sm: "2px"
+  radius: "14px"
+  radius-sm: "8px"
+  compact: "4px"
+  run-card: "10px"
+  pill: "999px"
 spacing:
-  xs: "6px"
-  sm: "10px"
-  md: "16px"
-  lg: "20px"
-  xl: "32px"
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "20px"
+  xxl: "24px"
+  section: "28px"
+  wide: "32px"
 components:
-  button:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-    padding: "0 14px"
-    height: "34px"
   button-primary:
-    backgroundColor: "{colors.fanfold}"
-    textColor: "{colors.fanfold-ink}"
-    rounded: "{rounded.sm}"
-    padding: "0 14px"
-    height: "34px"
-  button-primary-hover:
-    backgroundColor: "{colors.fanfold-deep}"
+    backgroundColor: "{colors.blue-deep}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.radius-sm}"
+    padding: "8px 14px"
+    height: "40px"
+  button:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.radius-sm}"
+    padding: "8px 14px"
+    height: "40px"
+  button-landing:
+    backgroundColor: "{colors.blue-deep}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.radius}"
+    padding: "14px 28px"
   input:
-    backgroundColor: "#ffffff"
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-    padding: "0 10px"
-    height: "36px"
+    rounded: "{rounded.radius-sm}"
+    padding: "0 12px"
+    height: "42px"
   rc-clean:
-    backgroundColor: "{colors.clean-green-bg}"
-    textColor: "{colors.clean-green}"
+    backgroundColor: "{colors.green-soft}"
+    textColor: "{colors.green}"
     typography: "{typography.condition-code}"
-    rounded: "{rounded.sm}"
-    padding: "1px 6px"
+    rounded: "{rounded.compact}"
+    padding: "3px 6px"
   rc-inspect:
-    backgroundColor: "{colors.inspect-amber-bg}"
-    textColor: "{colors.inspect-amber}"
+    backgroundColor: "{colors.amber-soft}"
+    textColor: "{colors.amber}"
     typography: "{typography.condition-code}"
-    rounded: "{rounded.sm}"
-    padding: "1px 6px"
+    rounded: "{rounded.compact}"
+    padding: "3px 6px"
   rc-disagrees:
-    backgroundColor: "{colors.ribbon-red-bg}"
-    textColor: "{colors.ribbon-red}"
+    backgroundColor: "{colors.red-soft}"
+    textColor: "{colors.red}"
     typography: "{typography.condition-code}"
-    rounded: "{rounded.sm}"
-    padding: "1px 6px"
+    rounded: "{rounded.compact}"
+    padding: "3px 6px"
   rc-failed-closed:
-    backgroundColor: "{colors.ribbon-red}"
-    textColor: "#ffffff"
+    backgroundColor: "{colors.red}"
+    textColor: "{colors.surface}"
     typography: "{typography.condition-code}"
-    rounded: "{rounded.sm}"
-    padding: "1px 6px"
-  panel-head:
-    backgroundColor: "{colors.paper-2}"
+    rounded: "{rounded.compact}"
+    padding: "3px 6px"
+  panel:
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
-    padding: "9px 12px"
+    rounded: "{rounded.radius-sm}"
   guide:
-    backgroundColor: "{colors.guide-blue-bg}"
+    backgroundColor: "{colors.blue-bg}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-    padding: "14px 16px"
+    rounded: "{rounded.radius-sm}"
+    padding: "16px 20px"
 ---
 
-# Design System: TwinRun dashboard
-
-Scope: the `/dashboard` surface (`web/app/dashboard/`, `web/components/dashboard/`). The landing and review pages predate it and keep their own styles.
+# Design System: TwinRun
 
 ## Overview
 
-**Creative North Star: "The Job Log"**
+**Creative North Star: "Blue product style"**
 
-A translation run reads like a batch job's printed output. Each pipeline stage is a job step (STEP010 to STEP100) carrying a COBOL condition code, and the job's code is the worst of its steps. A mainframe engineer recognises the convention at a glance, and a judge learns it from one legend: 0000 clean, 0004 inspect, 0008 disagrees, 0012 failed closed, FLUSH not run.
+One light-theme product identity connects the existing blue landing brand and the dashboard: white surfaces, navy text, precise blue actions and Inter interface typography. The approved existing landing look and user-provided screenshot pin the direction; this guide replaces the former green job-log world, not the verification workflow.
 
-The materials are green-bar continuous stationery and fanfold forms: light stock, green bands on long tables, a deep fanfold-green shell, and a two-colour ribbon where black agrees and red disagrees. There is no ornament beyond what a printout carries. Evidence comes first, and every number links to the artifact that produced it.
+The interface is clear, restrained and evidence-led. Step sequence, condition codes, comparisons and inspectable artifacts remain functional product content, not a terminal costume. Small landing mascots provide personality without competing with the product or migrating into the dashboard.
 
 **Key Characteristics:**
-- Condition codes on every step, run and comparison cell.
-- Green-bar banding in groups of three rows on every data table.
-- Failed runs never disappear: they stay in each comparison, with their reason.
-- Monospace only for code, data and measurements. The UI voice is Archivo.
+- White surfaces, navy text and blue interaction states across the product.
+- Inter for interface text; monospace reserved for code, hashes and RC identifiers.
+- Evidence remains inspectable, including failed and failed-closed runs.
+- Light theme only; no decorative grid, glow or animated reveals.
+
+Source of truth: `web/app/globals.css`, `web/app/dashboard/dashboard.module.css`, `web/components/sitenav.module.css` and `web/app/landing.module.css`. Frontmatter records their current reusable values. Surface-specific mode and workflow live in `.impeccable/surfaces/`, not in global tokens.
 
 ## Colors
 
-Paper and ink, with green-bar bands and a fanfold-green shell. Red is reserved for disagreement.
+Blue identifies action and selection; cool whites and navy carry the interface. Color always accompanies a label, condition code or other visible state.
 
 ### Primary
-- **Fanfold green** (#1c4430): the header, the primary button, the active tab rule. **Fanfold deep** (#143424) is the job-step rail and the hover state.
+- **Product blue** (`blue`) marks brand details, links and focus.
+- **Action blue** (`blue-deep`) fills primary buttons and marks active navigation and tabs.
+- **Soft blue** (`blue-soft`, `blue-bg`, `bar-strong`) separates badges, guided context, selected rows and hover states.
 
 ### Neutral
-- **Paper** (#fbfcf9) is the page stock. **Paper 2** (#f1f6ee) is panel heads and table heads.
-- **Green bar** (#e5efdf) bands table rows. **Green bar strong** (#cfe1c5) is row hover and selection.
-- **Ink** (#13261c), **Ink 2** (#3a4f42) and **Ink 3** (#5a6e61) are text in three strengths. **Rule** (#c3d3bf) and **Rule strong** (#93ab8f) are lines.
+- **Cool canvas** (`bg`) sits behind **White surface** (`surface`); **Cool inset** (`surface-2`) distinguishes headers and supporting regions.
+- **Navy ink** (`ink`), **Secondary ink** (`ink-2`) and **Muted slate** (`muted`) establish text hierarchy.
+- **Cool rule** (`line`, `rule-strong`) separates panels, table rows and controls.
+- **Evidence stripe** (`bar`) bands alternate table rows, never green stationery.
 
 ### Status
-- **Ribbon red** (#b3261e) marks disagreement (RC 0008) and, filled, a failed-closed job (RC 0012).
-- **Inspect amber** (#7d5200) marks RC 0004: parity holds, but evidence is missing.
-- **Clean green** (#1d6a39) marks RC 0000.
-- **Guide blue** (#1c4f9c) is used only for the guide panel, focus rings and the selected row.
+- **Verified green** (`green`, `green-soft`) means clean evidence or additions, not brand identity.
+- **Inspect amber** (`amber`, `amber-soft`) means partial or missing evidence requiring inspection.
+- **Mismatch red** (`red`, `red-soft`) means disagreement, invalid input, destructive action or failure; failed closed uses a filled red badge.
 
-**The Two-Ribbon Rule.** Red means COBOL and Python disagree, or the job refused to run. Never use red for decoration or emphasis.
+**The Meaning Before Color Rule.** Blue is interaction, green is a measured success state, amber requests inspection and red signals a problem. Never turn a status color into the shell identity.
 
 ## Typography
 
-**UI font:** Archivo (self-hosted through next/font), a grotesque with a typewriter-era industrial character.
-**Data font:** JetBrains Mono, with ligatures off so that `>=` and `!=` print the way the source wrote them.
+**Interface and display font:** Inter with the system fallbacks recorded above, resolved through the global `--font` stack.
+**Code font:** JetBrains Mono through `--mono`, with code ligatures disabled.
 
-### Hierarchy
-- **Headline** (700, 26px, 1.2, -0.015em): the step name.
-- **Title** (700, 19px): view titles.
-- **Section** (600, 15px): panel heads.
-- **Body** (400, 15px/1.5, tabular figures): prose, capped at 72–78ch.
-- **Label** (600, 12px): table heads, job-card field names.
-- **Data** (13px/1.55): code listings, record fields, hashes, counts.
-- **Condition code** (600, 12px mono): RC badges.
+- **Display:** landing headline; section headings use the observed `clamp(28px, 3.6vw, 44px)` scale.
+- **Headline / title:** dashboard step and view headings; the step heading becomes 24px at the mobile breakpoint.
+- **Body:** dashboard prose; explanatory lines generally stay within 72–78ch. Landing ledes use `clamp(17px, 2vw, 20px)` and 1.6 line height.
+- **Label:** field names and table heads. Buttons and ordinary navigation also use Inter.
+- **Code / condition-code:** source, code-like record payloads, hashes and RC identifiers. Ordinary counts and measurements use Inter with tabular numerals.
 
-**The Costume Rule.** Monospace sets code, records, hashes, counts and job-step identifiers (STEP050 EXECUTE), as a job log prints them. It never sets a label, button or sentence.
+**The No Costume Rule.** Monospace is for code, hashes and RC identifiers, not navigation names, buttons, prose or ordinary measurements. A fixed-width record payload is code-like evidence, not a reason to style the whole interface as a terminal.
 
 ## Layout
 
-- **Shell:** a 56px sticky header, a 296px job-step rail (sticky, full height) and a main column (24px 32px padding).
-- **Main column:** the job card, then the step header with Previous and Next, then a lede, an optional guide panel, figures, tabs, and panels.
-- **Breakpoints:** two-column grids collapse at 1100px. At 860px the rail stacks above the content and becomes static.
-- **Spacing rhythm:** 6, 10, 16, 20 and 32px.
+- Shared landing/site containers stop at 1280px with 24px horizontal gutters. The shared site navigation is a white, bordered 64px bar; its sticky behavior is not the dashboard shell model.
+- Desktop dashboard is a `100dvh` flex column with overflow contained. The header stays in normal flow, does not shrink, and has an 80px minimum height with `12px 24px` padding. Do not use fixed-header height subtraction.
+- The remaining dashboard body is a grid with `flex: 1` and `min-height: 0`; sidebar and main scroll independently. The sidebar is 272px; the main uses `minmax(0, 1fr)` and `28px 32px 64px` padding.
+- At 1100px, the sidebar becomes 248px, multi-column evidence/form grids collapse, and the run summary becomes two columns.
+- At 860px, a collapsible steps disclosure precedes the selected evidence. The closed state prioritizes evidence; opening steps shows the rail instead of main evidence. Selecting a step closes navigation and focuses main; the header Run action also closes mobile navigation. Keep the disclosure keyboard-operable with an explicit expanded state.
+- Mobile dashboard content uses `18px 14px 48px` padding. Code, records and wide tables scroll locally rather than widening the page.
+- Landing sections use generous 80px vertical spacing. Their responsive illustration and content arrangement must keep mascots subordinate and small.
 
 ## Elevation & Depth
 
-Flat. There are no shadows, and depth comes from tone only: paper, paper-2 heads and fanfold shell. The only inset is the 1px guide-blue outline on a selected table row.
+Tone and thin borders do most of the work. Dashboard panels are flat; the selected table row gets an inset blue outline. Global cards and landing evidence previews may use the existing `--shadow`; `--shadow-blue` is a small structural shadow, not a glow. Exact shadow values are in the sidecar and global CSS.
+
+Short color/border transitions support state changes. Landing content is static and always visible, without reveal animations; global decorative grids are removed. Loading feedback is functional, not decorative, and respects reduced motion.
 
 ## Shapes
 
-Hairline rules and 2px corners everywhere, like a form, not a card. Panels are bordered boxes with a tinted head. Within a panel, nesting uses rules, never a second box.
+Soft, practical corners replace the old squared printout treatment. Shared cards and landing buttons use `radius`; dashboard panels, fields, navigation items and buttons use `radius-sm`. Run summaries use the observed 10px corner, compact RC badges use 4px, and global status badges use pill corners. Fine 1px borders organize evidence without ornament.
 
 ## Components
 
-- **Job step (rail):** the step number in mono, the name in caps mono, the RC badge on the right and a one-line outcome beneath. The active step is a paper-coloured slab.
-- **RC badge:** a 1px currentColor border, 2px radius and mono 12px text, in clean, inspect or disagrees tints. Failed closed is filled red with white text. FLUSH is dashed, in ink-3.
-- **Job card:** five equal fields (job, configuration, model, corpus sha256, COBOL coverage), then the job's RC and its verdict sentence.
-- **Figures:** a row of measured numbers in data type, each with a 12px label. Every figure is a measurement, never decoration.
-- **Tables:** sticky paper-2 heads; green-bar bands on rows 1–3 of every six; numbers right-aligned in mono. Rows open on click or Enter.
-- **Guide panel:** a guide-blue border and tint, holding step-specific hints about what to look at next. The header toggle hides it.
-- **Buttons:** 34px high with a 2px radius. Secondary buttons are paper with a rule-strong border; primary buttons are fanfold green.
-- **Inputs:** 36px high on white, with a rule-strong border. An invalid input gets a red border.
-- **Tabs:** underline tabs, with a 2px fanfold rule on the selected tab.
+### Buttons and fields
+- Dashboard controls are compact white secondary controls or blue primary controls, with visible borders and focus. Primary hover uses `#083da8` with white text.
+- Global landing buttons use the larger padding and radius in `button-landing`. Their observed hover is `#083da8`.
+- Dashboard fields are white, 42px high, with stronger cool borders. Invalid inputs receive a red border; disabled buttons use reduced opacity and a disabled cursor.
+- Global focus is a 3px navy outline with 3px offset; dashboard focus is a 2px blue outline with 2px offset.
+
+### Navigation and mobile steps
+- Desktop steps retain their sequence, outcome and RC. Names and outcome text use Inter; current selection has a soft blue surface, blue text and a visible border.
+- Tabs use Inter with a 2px blue active underline. Shared site links use navy text, soft hover and a blue current-page state.
+- ModuleMap tabs link to the `module-map-panel` panel through their panel ID; preserve the tab/panel accessibility relationship.
+- Mobile steps are disclosed before evidence, not an always-expanded block that pushes evidence below the fold. Preserve current-step context while collapsed.
+
+### Evidence surfaces
+- The run summary retains its metadata and plain-language verdict. Figures remain measurements backed by artifacts, not decorative KPI cards.
+- Tables have sticky cool-tinted headers, alternating cool-neutral stripes, blue hover/selection, and local overflow (currently capped at 560px).
+- Source, diff and record inspectors preserve whitespace and field attribution. Red/green diff tints denote removals/additions, not a shell palette.
+- RC badges retain `0000` clean, `0004` inspect, `0008` disagrees, `0012` failed closed and dashed `FLUSH` not run. Pair every color with its code and meaning.
+- Guides are soft-blue panels with compact Inter text and an action-blue (`blue-deep`) title; their visibility remains controlled by the guided-tour toggle.
+- Failed runs stay in comparisons with their reason; absent evidence reads “not measured” or “not recorded,” never a fabricated zero.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** give every step, run and comparison cell its condition code (RC 0000/0004/0008/0012/FLUSH).
-- **Do** keep failed and failed-closed runs in every comparison, with their reason, in ribbon red.
-- **Do** band long tables in groups of three rows with green bar (#e5efdf).
+- **Do** preserve the existing blue landing brand across white/navy/blue product surfaces.
+- **Do** retain the step sequence, condition codes and inspectable evidence.
+- **Do** keep failed and failed-closed runs visible with their reason.
 - **Do** say "not measured" or "not recorded" when evidence is absent, never 0.
+- **Do** keep desktop header layout in normal flow and sidebar/main scrolling independent.
+- **Do** put mobile steps behind a disclosure before evidence.
 
 ### Don't:
-- **Don't** use shadows, gradients or radii above 2px.
-- **Don't** use red for anything except disagreement or refusal.
-- **Don't** set labels, buttons or prose in monospace.
-- **Don't** nest a bordered box inside a panel.
+- **Don't** restore green shell branding, green-bar stationery or terminal-costume typography.
+- **Don't** add decorative grids, glow or animated reveals.
+- **Don't** set navigation, buttons, prose or ordinary measurements in monospace.
+- **Don't** enlarge landing mascots into dominant artwork or add them to dashboard chrome.
+- **Don't** introduce a dark theme or alter product facts as part of this visual direction.

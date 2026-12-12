@@ -13,7 +13,7 @@ export type StepId = "analyze" | "corpus" | "oracle" | "translate" | "diff" | "h
 export type Step = { id: StepId; number: string; name: string; rc: RC; summary: string };
 
 export const STEP_ORDER: { id: StepId; name: string; what: string }[] = [
-  { id: "analyze", name: "ANALYZE", what: "Parse the COBOL: paragraphs, PERFORM graph, record layouts, files, hazards. Constructs outside the supported subset stop the job here (fail closed)." },
+  { id: "analyze", name: "ANALYZE", what: "Map paragraphs, file layouts, dependencies and hazards. TwinRun translation rejects unsupported constructs; baseline verification can still compare their outputs." },
   { id: "corpus", name: "CORPUS", what: "Generate boundary records from the record layout (no model), add the seed records, freeze and hash them, and hold a quarter back that repair never sees." },
   { id: "oracle", name: "ORACLE", what: "Compile the original source with GnuCOBOL and run it in a sandbox (no network, read-only, capped). Its output is the reference. A statement trace gives COBOL coverage." },
   { id: "translate", name: "TRANSLATE", what: "The model proposes Python, one paragraph at a time onto cobol_rt (TwinRun) or the whole program at once (B0/B1). Each proposal is validated before it is accepted." },
@@ -28,6 +28,10 @@ export const STEP_ORDER: { id: StepId; name: string; what: string }[] = [
 const ran = (b: Bundle, stage: string) => b.ledger.some((r) => r.stage === stage);
 const failedAt = (b: Bundle, stage: string) => b.status === "failed" && b.stage === stage;
 
+export const subsetBlocked = (b: Bundle) =>
+  b.status === "failed" && !!b.analysis?.unsupported.length &&
+  !!b.error?.startsWith("Unsupported COBOL");
+
 export function steps(b: Bundle): Step[] {
   const res = b.result;
   const unsupported = b.analysis?.unsupported ?? [];
@@ -40,8 +44,9 @@ export function steps(b: Bundle): Step[] {
     out.push({ id, number: `STEP${String((i + 1) * 10).padStart(3, "0")}`, name: STEP_ORDER[i].name, rc, summary });
   };
 
-  add("analyze", unsupported.length ? 12 : failedAt(b, "analyze") ? 12 : b.analysis ? 0 : "FLUSH",
-    unsupported.length ? `${unsupported.length} unsupported constructs: failed closed` :
+  const blocked = subsetBlocked(b);
+  add("analyze", blocked || failedAt(b, "analyze") ? 12 : unsupported.length ? 4 : b.analysis ? 0 : "FLUSH",
+    unsupported.length ? `${unsupported.length} ${blocked ? "unsupported constructs: failed closed" : "subset warnings · verification allowed"}` :
       b.analysis ? `${b.analysis.paragraphs.length} paragraphs · ${b.analysis.hazards.length} hazards` : "no analysis");
 
   const trainCount = countRecords(b, "train");
@@ -59,14 +64,18 @@ export function steps(b: Bundle): Step[] {
     translateFailed ? short(b.error) : translated ? `${b.translation.program!.split("\n").length} lines of Python` : unsupported.length ? "flushed: job ended at ANALYZE" : "not run");
 
   add("diff", train ? (train.parity ? 0 : 8) : "FLUSH",
-    train ? `${train.matched}/${train.total} records identical` : "not run");
+    train ? `${train.matched}/${train.total} output records identical` : "not run");
   add("holdout", hold ? (hold.parity ? 0 : 8) : "FLUSH",
-    hold ? `${hold.matched}/${hold.total} held-out records` : "no held-out split");
+    hold ? `${hold.matched}/${hold.total} held-out output records` : "no held-out split");
 
   const repairs = b.ledger.filter((r) => r.stage === "repair" && r.status === "ok" && typeof r.attempt === "number" && !r.prompt_hash).length;
   const repairFail = b.ledger.some((r) => r.stage === "repair" && r.status === "failed");
-  add("repair", ran(b, "repair") ? (repairFail ? 8 : 4) : "FLUSH",
-    ran(b, "repair") ? (repairFail ? "repair failed" : `${Math.max(repairs, 1)} repair applied`) : (train && !train.parity ? "off for this config" : "not needed"));
+  const repairing = b.status === "running" && b.stage === "repair";
+  add("repair", ran(b, "repair") ? (repairFail ? 8 : repairs || repairing ? 4 : 0) : "FLUSH",
+    ran(b, "repair")
+      ? repairFail ? "Repair failed" : repairing ? "Repair in progress" :
+        repairs ? `${repairs} repair${repairs === 1 ? "" : "s"} applied` : "No repair applied"
+      : (train && !train.parity ? "off for this config" : "not needed"));
 
   const m = b.mutation;
   add("mutate", m && m.total ? (m.killed === m.total ? 0 : 4) : "FLUSH",

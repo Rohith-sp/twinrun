@@ -42,11 +42,24 @@ export function Bar({ value, total, tone }: { value: number; total: number; tone
   );
 }
 
-export function Tabs<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
+export function Tabs<T extends string>({ value, options, onChange, label, panelId }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string; panelId?: string }) {
   return (
     <div className={s.tabs} role="tablist" aria-label={label}>
       {options.map(([v, text]) => (
-        <button key={v} role="tab" type="button" className={s.tab} aria-selected={v === value} onClick={() => onChange(v)}>{text}</button>
+        <button key={v} role="tab" type="button" className={s.tab} aria-selected={v === value}
+          id={panelId ? `${panelId}-tab-${v}` : undefined} aria-controls={panelId}
+          tabIndex={v === value ? 0 : -1}
+          onKeyDown={(event) => {
+            const current = options.findIndex(([key]) => key === v);
+            const next = event.key === "ArrowRight" ? (current + 1) % options.length
+              : event.key === "ArrowLeft" ? (current + options.length - 1) % options.length
+              : event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 : -1;
+            if (next < 0) return;
+            event.preventDefault();
+            onChange(options[next][0]);
+            event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+          }}
+          onClick={() => onChange(v)}>{text}</button>
       ))}
     </div>
   );

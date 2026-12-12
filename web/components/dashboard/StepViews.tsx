@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import s from "@/app/dashboard/dashboard.module.css";
 import type { Bundle, DataItem, DemoIndex, FunctionResult, LedgerRow, Mutant, RecordDiff } from "./types";
 import type { StepId } from "./steps";
-import { countRecords } from "./steps";
+import { countRecords, subsetBlocked } from "./steps";
 import { Bar, Code, Diff, Figures, Panel, RecordTable, RecordView, Tabs, TrustBadge, cx, leaves, pct, shortHash } from "./ui";
 import { ModuleMap } from "./ModuleMap";
 import { loadRecorded } from "./data";
@@ -38,8 +38,10 @@ function Analyze({ bundle, index }: Ctx) {
         ["files", a.files.length], ["hazards found", a.hazards.length], ["unsupported", <span key="u" className={a.unsupported.length ? s.red : undefined}>{a.unsupported.length}</span>],
       ]} />
       {a.unsupported.length > 0 && (
-        <Panel title={<span className={s.red}>Failed closed: constructs outside the supported subset</span>}>
-          <p className={s.note} style={{ marginTop: 0 }}>The harness refuses to translate a program it cannot model exactly. Each construct below needs an oracle-checked conformance test before the analyzer may accept it.</p>
+        <Panel title={<span className={subsetBlocked(bundle) ? s.red : undefined}>{subsetBlocked(bundle) ? "Failed closed: constructs outside the supported subset" : "Translation subset warnings"}</span>}>
+          <p className={s.note} style={{ marginTop: 0 }}>{subsetBlocked(bundle)
+            ? "TwinRun refused translation. Each construct below needs an oracle-checked conformance test before its translator may accept it."
+            : "These constructs are outside TwinRun's constrained translator. This baseline or supplied candidate can still be executed and compared with the COBOL oracle."}</p>
           <div className={s.tableWrap} style={{ marginTop: 10 }}>
             <table className={s.table}><thead><tr><th className={s.num}>line</th><th>construct</th><th>paragraph</th><th>reason</th></tr></thead>
               <tbody>{a.unsupported.map((u, i) => <tr key={i}><td className={s.num}>{u.line}</td><td className={s.code}>{u.construct}</td><td>{u.paragraph ?? "—"}</td><td>{u.reason}</td></tr>)}</tbody></table>
@@ -68,7 +70,7 @@ function Corpus({ bundle, index }: Ctx) {
     <div style={{ display: "grid", gap: 20 }}>
       <Figures items={[
         ["hand-written seed records", seeds ?? "—"], ["generated from the layout", seeds != null ? train + hold - seeds : "—"],
-        ["train (repair may see)", train], ["held out (repair never sees)", hold],
+        ["training inputs (repair may see)", train], ["held-out inputs (repair never sees)", hold],
       ]} />
       <p className={s.note} style={{ margin: 0 }}>
         Generation reads the record layout, not the model: zero, one unit, maximum, maximum minus one, halfway and powers of ten per field,

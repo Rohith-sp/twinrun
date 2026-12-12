@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import s from "@/app/dashboard/dashboard.module.css";
 import type { Bundle, DemoIndex } from "./types";
-import { STEP_ORDER, jobRC, rcWord, steps, type Step, type StepId } from "./steps";
+import { STEP_ORDER, jobRC, rcWord, steps, subsetBlocked, type Step, type StepId } from "./steps";
 import { DEFAULT_SETTINGS, loadIndex, loadRecorded, loadSettings, packUrl, type Settings } from "./data";
 import { StepView } from "./StepViews";
 import { Compare } from "./Compare";
@@ -27,6 +27,12 @@ export default function Dashboard() {
   const [loaded, setLoaded] = useState<{ key: string; bundle: Bundle | null; error: string } | null>(null);
   const [view, setView] = useState<View>({ kind: "step", id: "analyze" });
   const [guide, setGuide] = useState(true);
+  const [navOpen, setNavOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const revealMain = () => {
+    setNavOpen(false);
+    requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
+  };
   const [live, setLive] = useState<Record<string, Bundle>>({});
   const [settings, setSettings] = useState<Settings>(() => (typeof window === "undefined" ? DEFAULT_SETTINGS : loadSettings()));
 
@@ -76,10 +82,15 @@ export default function Dashboard() {
 
   const onLive = useCallback((b: Bundle, done: boolean) => {
     setLive((m) => ({ ...m, [b.id]: b }));
-    if (done) { setRunKey(`live:${b.id}`); setView({ kind: "step", id: "analyze" }); }
+    setRunKey(`live:${b.id}`);
+    if (done) setView({ kind: "step", id: "analyze" });
   }, []);
 
   const changeModule = (m: string) => { setModule(m); setRunKey(`${m}.B0.0`); };
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [view, runKey]);
 
   if (indexError) return <div className={s.root}><div className={s.main}><div className={s.alert}>Could not load the recorded runs ({indexError}). Rebuild them with <code>make dashboard-data</code>.</div></div></div>;
 
@@ -88,10 +99,11 @@ export default function Dashboard() {
   const runsForModule = index?.runs.filter((r) => r.module === module) ?? [];
 
   return (
-    <div className={s.root} data-dashboard>
+    <div className={s.root} data-dashboard data-nav-open={navOpen}>
+      <a href="#dashboard-main" className={s.skip}>Skip to run evidence</a>
       <header className={s.header}>
         <Link href="/" className={s.brand} aria-label="TwinRun home">
-          <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="3" width="8" height="16" fill="#eef5ec" /><rect x="13" y="3" width="8" height="16" fill="#eef5ec" opacity=".55" /></svg>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="6" width="14" height="28" rx="7" fill="currentColor" /><rect x="23" y="6" width="14" height="28" rx="7" fill="currentColor" opacity=".55" /></svg>
           TwinRun
         </Link>
         <div className={s.headerGroup}>
@@ -120,11 +132,16 @@ export default function Dashboard() {
         </div>
         <div className={s.headerSpacer} />
         <button type="button" className={s.headerButton} aria-pressed={guide} onClick={() => setGuide(!guide)}>Guide {guide ? "on" : "off"}</button>
-        <button type="button" className={cx(s.headerButton, s.primary)} onClick={() => setView({ kind: "live" })}>Run with your key</button>
+        <button type="button" className={cx(s.headerButton, s.primary)} onClick={() => { setView({ kind: "live" }); revealMain(); }}>Run with your key</button>
       </header>
 
+      <button type="button" className={s.mobileSteps} aria-expanded={navOpen} aria-controls="job-navigation"
+        onClick={() => setNavOpen(!navOpen)}>
+        {navOpen ? "Hide job steps" : "Show job steps"}
+        <span>{view.kind === "step" ? STEP_ORDER.find((step) => step.id === view.id)?.name : view.kind}</span>
+      </button>
       <div className={s.body}>
-        <nav className={s.rail} aria-label="Job steps and views">
+        <nav id="job-navigation" className={s.rail} aria-label="Job steps and views" onClick={revealMain}>
           <div className={s.railGroup}>
             <div className={s.railTitle}>Job steps</div>
             {bundle && (
@@ -148,7 +165,7 @@ export default function Dashboard() {
           </div>
         </nav>
 
-        <main className={s.main}>
+        <main id="dashboard-main" className={s.main} ref={mainRef} tabIndex={-1}>
           {!index && <Skeleton lines={8} />}
           {index && view.kind === "compare" && (
             <>
@@ -200,10 +217,10 @@ function JobCard({ bundle, runKey, rc }: { bundle: Bundle; runKey: string; rc: R
   const unsupported = bundle.analysis?.unsupported ?? [];
   const constructs = [...new Set(unsupported.map((u) => u.construct))];
   const verdict = bundle.status === "failed"
-    ? unsupported.length
+    ? subsetBlocked(bundle)
       ? `Failed closed at ANALYZE: ${unsupported.length} constructs outside the supported subset (${constructs.slice(0, 4).join(", ")}${constructs.length > 4 ? ", …" : ""}). Nothing was translated.`
       : `Job ended at ${bundle.stage.toUpperCase()}: ${bundle.error ?? "failed"}`
-    : res ? `${res.matched}/${res.total} records identical${res.splits?.holdout ? `, held out ${res.splits.holdout.matched}/${res.splits.holdout.total}` : ""}. ${res.claim}` : `Status ${bundle.status}, at ${bundle.stage}.`;
+    : res ? `${res.matched}/${res.total} output records identical${res.splits?.holdout ? `, held out ${res.splits.holdout.matched}/${res.splits.holdout.total}` : ""}. ${res.claim}` : `Status ${bundle.status}, at ${bundle.stage}.`;
   return (
     <section className={s.jobCard} aria-label="Job card">
       {([
@@ -225,8 +242,8 @@ function Guide({ bundle, step }: { bundle: Bundle; step: StepId }) {
   const firstDiff = train && Object.values(train.outputs).flatMap((o) => o.differences)[0];
   switch (step) {
     case "analyze":
-      if (a?.unsupported.length) lines.push(`This program uses ${a.unsupported.length} constructs TwinRun cannot model exactly (${[...new Set(a.unsupported.map((u) => u.construct))].slice(0, 4).join(", ")}). Instead of guessing, the job stops: that is the fail-closed rule.`);
-      if (a) lines.push(`Open the PERFORM graph: ${a.paragraphs.length} paragraphs, each translated and judged separately. Click a node to read its COBOL.`);
+      if (a?.unsupported.length) lines.push(`This program uses ${a.unsupported.length} constructs outside TwinRun's translation subset (${[...new Set(a.unsupported.map((u) => u.construct))].slice(0, 4).join(", ")}). ${subsetBlocked(bundle) ? "TwinRun refused translation instead of guessing." : "This run can still verify a candidate against the original COBOL; these warnings are not an execution failure."}`);
+       if (a) lines.push(`Open the PERFORM graph: ${a.paragraphs.length} paragraphs with source and execution evidence. Click a node to read its COBOL.`);
       if (a?.hazards.length) lines.push(`${a.hazards.length} hazard sites were flagged. The Hazards tab shows each one and, on M1, which of the planted sites were found.`);
       break;
     case "corpus":

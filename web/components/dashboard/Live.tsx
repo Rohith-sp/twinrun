@@ -154,7 +154,7 @@ export function Live({ index, settings, setSettings, onBundle }: Props) {
             </label>
           )}
           <div className={s.field}><label htmlFor="twinrun-model">Model</label>
-            <div className={s.row} style={{ flexWrap: "nowrap" }}>
+            <div className={s.modelPicker}>
               <input id="twinrun-model" className={s.input} list="twinrun-models" spellCheck={false} placeholder="type or pick a model id" value={settings.model} onChange={(e) => update({ model: e.target.value })} />
               <datalist id="twinrun-models">{suggestions.map((m) => <option key={m.id} value={m.id}>{m.label ?? ""}{m.context ? ` · ${Math.round(m.context / 1000)}k context` : ""}</option>)}</datalist>
               <button type="button" className={s.btn} onClick={getModels} disabled={loadingModels || (!settings.apiKey && !p.keyOptional)}>{loadingModels ? "Fetching…" : "Fetch models"}</button>
@@ -204,12 +204,12 @@ export function Live({ index, settings, setSettings, onBundle }: Props) {
       {running && (
         <Panel title={`Job ${running.id.slice(0, 8)}`} extra={running.bundle ? <RCBadge rc={jobRC(steps(running.bundle))} word /> : <span className={s.muted}>queued</span>}>
           {running.bundle ? (
-            <table className={s.table}><tbody>{steps(running.bundle).map((st) => (
+            <div className={s.tableWrap}><table className={s.table}><tbody>{steps(running.bundle).map((st) => (
               <tr key={st.id}><td className={s.code}>{st.number} {st.name}</td><td><RCBadge rc={st.rc} /></td><td>{st.summary}</td></tr>
-            ))}</tbody></table>
+            ))}</tbody></table></div>
           ) : <p className={s.muted}>Waiting for the backend…</p>}
-          {running.bundle?.status === "running" || running.bundle?.status === "queued" ? <p className={s.note}>Now at {running.bundle.stage}. The job opens in the step view as it runs.</p> : null}
-          <div className={s.formGrid} style={{ gridTemplateColumns: "1fr 1fr", marginTop: 12 }}>
+          {running.bundle?.status === "running" || running.bundle?.status === "queued" ? <p className={s.note} role="status">Now at {running.bundle.stage}. Model requests may take several minutes; Python appears after translation finishes.</p> : null}
+          <div className={s.formGrid} style={{ marginTop: 12 }}>
             <div className={s.field}><span>COBOL</span><pre className={s.code} style={{ maxHeight: 360, overflow: "auto", margin: 0 }}>{running.bundle?.source ?? editor}</pre></div>
             <div className={s.field}><span>Python{running.bundle?.translation?.program ? "" : " (appears when translation finishes)"}</span><pre className={s.code} style={{ maxHeight: 360, overflow: "auto", margin: 0 }}>{running.bundle?.translation?.program ?? ""}</pre></div>
           </div>

@@ -2,7 +2,6 @@ import Link from "next/link";
 import styles from "./landing.module.css";
 import HeroStage from "@/components/landing/HeroStage";
 import DemoPlayer from "@/components/landing/DemoPlayer";
-import ScrollFX from "@/components/landing/ScrollFX";
 import Mascot from "@/components/Mascot";
 import type { CSSProperties } from "react";
 
@@ -24,10 +23,10 @@ const FEATURES = [
   { t: "Trust labels", d: "Each paragraph gets a label from fixed rules over the run evidence. No model decides a verdict.", s: "demo" },
   { t: "Human review", d: "Accept, edit or reject each function with the evidence beside the code. Decisions are logged.", s: "demo" },
   { t: "Evidence pack", d: "Export the report, decision log and per-record results as one downloadable pack.", s: "demo" },
-  { t: "Hazard map", d: "The analyzer flags rounding, truncation, packed fields, signs, dates and error paths before translation.", s: "planned" },
-  { t: "Sensitive-function sign-off", d: "Functions touching money, dates or sign handling need an explicit sign-off and a typed reason.", s: "planned" },
-  { t: "Bounded repair loop", d: "On a mismatch, Gemini proposes a fix. A fix counts only if it passes both checks again, within a retry limit.", s: "planned" },
-  { t: "Run ledger and replay", d: "Every run, retry and failure is logged. Recorded runs can be replayed without a network and are labelled as such.", s: "planned" },
+  { t: "Hazard map", d: "The analyzer flags rounding, truncation, packed fields, signs, dates and error paths before translation.", s: "demo" },
+  { t: "Sensitive-function sign-off", d: "Functions touching money, dates or sign handling need an explicit sign-off and a typed reason.", s: "demo" },
+  { t: "Bounded repair loop", d: "On a mismatch, Gemini proposes a fix. A fix counts only if it passes both checks again, within a retry limit.", s: "demo" },
+  { t: "Run ledger and replay", d: "Every run, retry and failure is logged. Recorded runs can be replayed without a network and are labelled as such.", s: "demo" },
 ] as const;
 
 const rv = { className: styles.reveal, "data-reveal": "" } as const;
@@ -37,8 +36,6 @@ const si = (i: number) => ({ style: { "--i": i } as CSSProperties });
 export default function Home() {
   return (
     <>
-      <ScrollFX />
-      <div className={styles.progress} data-progress="" aria-hidden="true" />
       <a className={styles.skip} href="#main">Skip to content</a>
       <div >
 
@@ -46,7 +43,6 @@ export default function Home() {
           <header className={styles.hero}>
             <HeroStage
               head={<>
-                <p className={styles.eyebrow}>COBOL to Python, with receipts</p>
                 <h1 className={styles.h1}><span {...wi(0)}>Don&apos;t</span> <span {...wi(1)}>trust</span> <span {...wi(2)}>the</span> <span {...wi(3)}>translation.</span> <span {...wi(4)}><em>Run</em></span> <span {...wi(5)}>it</span> <span {...wi(6)}>twice.</span></h1>
                 <p className={styles.lede}>An LLM translates your COBOL batch program. GnuCOBOL runs the original. TwinRun runs both on the same inputs and shows you every record where they disagree.</p>
               </>}
@@ -55,7 +51,7 @@ export default function Home() {
                   <Link className="btn" href="/upload">Try the tool</Link>
                   <Link className="btn ghost" href="/how">See how it works</Link>
                 </div>
-                <p className={styles.fine}>Start with the public sample or upload public COBOL. The walkthrough below uses illustrative data.</p>
+                 <p className={styles.fine}>Start with public COBOL. Explore measured results in the <Link href="/dashboard">dashboard</Link>; the walkthrough below is illustrative.</p>
               </>}
             />
             <ul className={styles.points}>
@@ -111,11 +107,11 @@ export default function Home() {
       <section className={`${styles.block} ${styles.wrap}`} id="features">
         <p className={`${styles.label} ${styles.reveal}`} data-reveal="">Features</p>
         <h2 {...rv} className={`${styles.h2} ${styles.reveal}`}>Everything around the diff.</h2>
-        <p style={{ color: "var(--muted)", margin: "12px 0 32px", maxWidth: "62ch" }}>Demo means the feature is shown in the tool on sample data. Planned means it is designed in the PRD and not built yet.</p>
+        <p style={{ color: "var(--muted)", margin: "12px 0 32px", maxWidth: "62ch" }}>Explore implemented features on public samples. Live model translation and repair require a connected backend and provider credentials.</p>
         <ul className={styles.feats}>
           {FEATURES.map((f) => (
             <li key={f.t} className="card">
-              <span className={`badge ${f.s === "demo" ? "green" : "amber"}`}>{f.s === "demo" ? "Demo" : "Planned"}</span>
+              <span className="badge green">Demo</span>
               <h3>{f.t}</h3>
               <p>{f.d}</p>
             </li>

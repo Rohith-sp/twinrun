@@ -17,7 +17,8 @@ export function ModuleMap({ bundle, planted }: { bundle: Bundle; planted: Plante
   const fn = fns.find((f) => f.name === sel);
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <Tabs label="Module map" value={view} onChange={setView} options={[["flow", "Control flow"], ["data", "Record layouts"], ["hazards", `Hazards · ${a.hazards.length}`], ["source", "Expanded source"]]} />
+      <Tabs label="Module map" panelId="module-map-panel" value={view} onChange={setView} options={[["flow", "Control flow"], ["data", "Record layouts"], ["hazards", `Hazards · ${a.hazards.length}`], ["source", "Expanded source"]]} />
+      <div id="module-map-panel" role="tabpanel" aria-labelledby={`module-map-panel-tab-${view}`} tabIndex={0} className={s.tabPanel}>
       {view === "flow" && (
         <div className={s.grid2}>
           <Panel title="PERFORM graph" extra={<span className={s.muted}>solid: PERFORM · dashed: falls through</span>}>
@@ -50,6 +51,7 @@ export function ModuleMap({ bundle, planted }: { bundle: Bundle; planted: Plante
       {view === "data" && <Layouts bundle={bundle} />}
       {view === "hazards" && <Hazards hazards={a.hazards} planted={planted} sourceMap={a.source_map} />}
       {view === "source" && <Panel title="Source after COPY expansion" flush><Code text={a.expanded_source} maxHeight={640} /></Panel>}
+      </div>
     </div>
   );
 }

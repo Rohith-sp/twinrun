@@ -1,5 +1,22 @@
 # Project status
 
+## Blue UI consistency pass (13 Dec 2026)
+
+- User selected the existing blue landing identity for the dashboard too.
+  Replaced green terminal-style chrome with shared blue/navy/light surfaces,
+  Inter UI, quieter tables, readable controls and compact mobile steps disclosure.
+- Main/rail scroll independently; step switches reset content scroll. Mobile
+  navigation closes and moves focus to evidence; header actions reveal their view.
+- Corrected completed baseline subset warnings, actual applied repair counts,
+  input/output record labels and live-vs-recorded run identity.
+- Landing copy is immediately visible; removed decorative grid/glows/fake
+  parity illustration and corrected stale Planned capability labels.
+- Independent Impeccable audit/polish: contrast, navigation focus and module tab
+  associations corrected. See `docs/ui-audit-2026-12-13.md`.
+- Verified: 14 frontend units, 15 browser tests (1 opt-in skipped), lint/build;
+  187 backend tests (11 integration opt-in skipped). Desktop/mobile/tablet renders
+  inspected; no paid model calls or secrets included.
+
 ## JarvisLabs demo deployment (13 Dec 2026)
 
 - Added `scripts/deploy.sh`: one-command Docker Compose setup/start, first-run

@@ -1,49 +1,138 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-12T00:00:00Z",
-  "title": "Design System: TwinRun dashboard",
+  "generatedAt": "2026-12-13T00:00:00Z",
+  "title": "Design System: TwinRun",
   "extensions": {
     "colorMeta": {
-      "fanfold": { "role": "primary", "displayName": "Fanfold green", "canonical": "#1c4430", "tonalRamp": ["#0d2116", "#143424", "#1c4430", "#2d5a43", "#5d8a70", "#93ab8f", "#c3d3bf", "#eef5ec"] },
-      "paper": { "role": "neutral", "displayName": "Paper", "canonical": "#fbfcf9" },
-      "green-bar": { "role": "neutral", "displayName": "Green bar", "canonical": "#e5efdf" },
-      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#13261c" },
-      "ribbon-red": { "role": "status", "displayName": "Ribbon red", "canonical": "#b3261e", "tonalRamp": ["#4a0f0b", "#7a1a14", "#b3261e", "#d14a40", "#e5847c", "#f1b5af", "#f8d6d2", "#fbe8e5"] },
-      "inspect-amber": { "role": "status", "displayName": "Inspect amber", "canonical": "#7d5200" },
-      "clean-green": { "role": "status", "displayName": "Clean green", "canonical": "#1d6a39" },
-      "guide-blue": { "role": "status", "displayName": "Guide blue", "canonical": "#1c4f9c" }
+      "blue": {
+        "role": "primary",
+        "displayName": "Product blue"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Navy ink"
+      },
+      "green": {
+        "role": "status",
+        "displayName": "Verified green"
+      },
+      "amber": {
+        "role": "status",
+        "displayName": "Inspect amber"
+      },
+      "red": {
+        "role": "status",
+        "displayName": "Mismatch red"
+      }
     },
     "typographyMeta": {
-      "headline": { "displayName": "Headline", "purpose": "Step name." },
-      "title": { "displayName": "Title", "purpose": "View titles." },
-      "section": { "displayName": "Section", "purpose": "Panel heads." },
-      "body": { "displayName": "Body", "purpose": "Prose, 72-78ch." },
-      "label": { "displayName": "Label", "purpose": "Table heads and field names." },
-      "data": { "displayName": "Data", "purpose": "Code, records, hashes, counts." },
-      "condition-code": { "displayName": "Condition code", "purpose": "RC badges." }
+      "display": { "displayName": "Landing display", "purpose": "Existing landing hero; not a dashboard heading scale." },
+      "headline": { "displayName": "Step heading", "purpose": "Dashboard step name; 24px on mobile." },
+      "title": { "displayName": "View title", "purpose": "Dashboard evidence view headings." },
+      "body": { "displayName": "Interface body", "purpose": "Inter prose and ordinary measurements; use tabular numerals where useful." },
+      "label": { "displayName": "Interface label", "purpose": "Field names and table heads." },
+      "code": { "displayName": "Code evidence", "purpose": "Source, fixed-width record payloads and hashes; not general UI." },
+      "condition-code": { "displayName": "Condition code", "purpose": "RC identifiers." }
     },
-    "shadows": [],
-    "motion": [{ "name": "skeleton-pulse", "value": "1.2s ease-in-out infinite", "purpose": "Loading placeholders only; off under prefers-reduced-motion." }],
-    "breakpoints": [{ "name": "two-column-collapse", "value": "1100px" }, { "name": "rail-stacks", "value": "860px" }]
+    "shadows": [
+      { "name": "shadow", "value": "0 1px 2px rgba(11,27,58,.06), 0 8px 24px rgba(11,27,58,.06)", "purpose": "Existing global cards and landing evidence previews; dashboard panels remain flat." },
+      { "name": "shadow-blue", "value": "0 2px 4px rgba(11,27,58,.10)", "purpose": "Existing small structural shadow token, not decorative glow." }
+    ],
+    "motion": [
+      { "name": "control-state", "value": "background-color .15s ease, border-color .15s ease", "purpose": "Existing global button state transitions; no animated reveals." },
+      { "name": "skeleton-shimmer", "value": "1.4s ease-out infinite", "purpose": "Current dashboard loading feedback only; disabled under prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "dashboard-grid-collapse", "value": "1100px" },
+      { "name": "dashboard-steps-disclosure", "value": "860px" },
+      { "name": "landing-stage-collapse", "value": "900px" },
+      { "name": "site-nav-compact", "value": "760px" },
+      { "name": "site-nav-small", "value": "520px" }
+    ]
   },
   "components": [
-    { "name": "Primary Button", "kind": "button", "refersTo": "button-primary", "description": "Next step, Submit job.", "html": "<button class=\"ds-btn-primary\">Next step</button>", "css": ".ds-btn-primary{height:34px;padding:0 14px;border-radius:2px;border:1px solid #1c4430;background:#1c4430;color:#eef5ec;font:600 14px Archivo,system-ui,sans-serif;cursor:pointer}.ds-btn-primary:hover{background:#143424;border-color:#143424}.ds-btn-primary:focus-visible{outline:2px solid #1c4f9c;outline-offset:2px}.ds-btn-primary:active{background:#0d2116}" },
-    { "name": "Button", "kind": "button", "refersTo": "button", "description": "Secondary actions.", "html": "<button class=\"ds-btn\">Previous step</button>", "css": ".ds-btn{height:34px;padding:0 14px;border-radius:2px;border:1px solid #93ab8f;background:#fbfcf9;color:#13261c;font:600 14px Archivo,system-ui,sans-serif;cursor:pointer}.ds-btn:hover{background:#f1f6ee;border-color:#5a6e61}.ds-btn:focus-visible{outline:2px solid #1c4f9c;outline-offset:2px}.ds-btn:active{background:#e5efdf}" },
-    { "name": "Input", "kind": "input", "refersTo": "input", "description": "Text and key fields.", "html": "<input class=\"ds-input\" placeholder=\"type or pick a model id\">", "css": ".ds-input{height:36px;padding:0 10px;border:1px solid #93ab8f;border-radius:2px;background:#fff;color:#13261c;font:14px Archivo,system-ui,sans-serif}.ds-input:hover{border-color:#5a6e61}.ds-input:focus-visible{outline:2px solid #1c4f9c;outline-offset:2px}" },
-    { "name": "RC badge", "kind": "chip", "refersTo": "rc-disagrees", "description": "Condition code on a step, run or cell.", "html": "<span class=\"ds-rc ds-rc0\">RC 0000 clean</span> <span class=\"ds-rc ds-rc4\">RC 0004 inspect</span> <span class=\"ds-rc ds-rc8\">RC 0008 disagrees</span> <span class=\"ds-rc ds-rc12\">RC 0012 failed closed</span> <span class=\"ds-rc ds-flush\">FLUSH</span>", "css": ".ds-rc{display:inline-flex;font:600 12px 'JetBrains Mono',ui-monospace,monospace;padding:1px 6px;border-radius:2px;border:1px solid currentColor}.ds-rc0{color:#1d6a39;background:#e1f1e3}.ds-rc4{color:#7d5200;background:#fbf0d6}.ds-rc8{color:#b3261e;background:#fbe8e5}.ds-rc12{color:#fff;background:#b3261e;border-color:#b3261e}.ds-flush{color:#5a6e61;border-style:dashed}" },
-    { "name": "Job step", "kind": "nav", "description": "Rail entry: step, name, RC, outcome.", "html": "<div class=\"ds-rail\"><button class=\"ds-step\"><span>STEP050 <b>EXECUTE</b></span><span class=\"ds-rc8x\">RC 0008</span><small>217/224 records identical</small></button></div>", "css": ".ds-rail{background:#143424;padding:8px;width:280px}.ds-step{display:grid;grid-template-columns:1fr auto;gap:4px;width:100%;padding:8px;border:0;border-radius:2px;background:transparent;color:#eef5ec;font:13px 'JetBrains Mono',ui-monospace,monospace;text-align:left;cursor:pointer}.ds-step small{grid-column:1/-1;font:12px Archivo,system-ui,sans-serif;color:#b8cfbd}.ds-step:hover{background:#1c4430}.ds-step:focus-visible{outline:2px solid #b8cfbd}.ds-rc8x{color:#ffb4ab;border:1px solid currentColor;padding:0 6px;border-radius:2px}" },
-    { "name": "Green-bar table", "kind": "custom", "description": "Every data table; bands rows 1-3 of each six.", "html": "<table class=\"ds-table\"><thead><tr><th>field</th><th>COBOL</th><th>Python</th></tr></thead><tbody><tr><td>OUT-NEXT-DATE</td><td>00000000</td><td class=\"ds-bad\">10000000</td></tr><tr><td>OUT-INTEREST</td><td>+000.00</td><td class=\"ds-bad\">+-00.00</td></tr><tr><td>OUT-ID</td><td>000001</td><td>000001</td></tr><tr><td>OUT-NAME</td><td>TIEPOSIT</td><td>TIEPOSIT</td></tr></tbody></table>", "css": ".ds-table{border-collapse:collapse;font:13px 'JetBrains Mono',ui-monospace,monospace;color:#13261c}.ds-table th{font:600 12px Archivo,system-ui,sans-serif;background:#f1f6ee;text-align:left;padding:8px 10px;border-bottom:1px solid #93ab8f}.ds-table td{padding:6px 10px;border-bottom:1px solid #c3d3bf}.ds-table tbody tr:nth-child(6n+1),.ds-table tbody tr:nth-child(6n+2),.ds-table tbody tr:nth-child(6n+3){background:#e5efdf}.ds-table tbody tr:hover{background:#cfe1c5}.ds-bad{color:#b3261e}" },
-    { "name": "Guide panel", "kind": "card", "refersTo": "guide", "description": "Step-specific hints; toggled from the header.", "html": "<div class=\"ds-guide\"><strong>Guide</strong><p>7 of 224 records differ. Click a row to see the whole record split by its layout.</p></div>", "css": ".ds-guide{border:1px solid #1c4f9c;background:#e6eefa;border-radius:2px;padding:14px 16px;font:15px/1.5 Archivo,system-ui,sans-serif;color:#13261c}.ds-guide strong{color:#1c4f9c;font-size:13px}.ds-guide p{margin:6px 0 0}" }
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Dashboard primary action with the implemented dark-blue hover.",
+      "html": "<button class=\"ds-primary\">Next step</button>",
+      "css": ".ds-primary{min-height:40px;padding:8px 14px;border:1px solid var(--blue-deep);border-radius:8px;background:var(--blue-deep);color:var(--surface);font:600 13px var(--font);cursor:pointer}.ds-primary:hover:not(:disabled){background:#083da8;border-color:#083da8}.ds-primary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.ds-primary:disabled{opacity:.5;cursor:not-allowed}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Previous step and secondary dashboard actions.",
+      "html": "<button class=\"ds-secondary\">Previous step</button>",
+      "css": ".ds-secondary{min-height:40px;padding:8px 14px;border:1px solid #c6d3e6;border-radius:8px;background:var(--surface);color:var(--ink);font:600 13px var(--font);cursor:pointer}.ds-secondary:hover:not(:disabled){background:var(--bg);border-color:var(--muted)}.ds-secondary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.ds-secondary:disabled{opacity:.5;cursor:not-allowed}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Dashboard text fields with a visible label and error state.",
+      "html": "<label class=\"ds-field\">Model<input class=\"ds-input\" placeholder=\"type or pick a model id\"></label>",
+      "css": ".ds-field{display:grid;gap:4px;color:#3e506c;font:600 13px var(--font)}.ds-input{height:42px;min-width:0;padding:0 12px;border:1px solid #c6d3e6;border-radius:8px;background:var(--surface);color:var(--ink);font:14px var(--font)}.ds-input:hover{border-color:var(--muted)}.ds-input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.ds-input[aria-invalid=true]{border-color:var(--red)}"
+    },
+    {
+      "name": "RC Badges",
+      "kind": "chip",
+      "refersTo": "rc-disagrees",
+      "description": "Condition codes preserve their meanings independently of shell branding.",
+      "html": "<span class=\"ds-rc ds-clean\">RC 0000</span> <span class=\"ds-rc ds-inspect\">RC 0004</span> <span class=\"ds-rc ds-disagrees\">RC 0008</span> <span class=\"ds-rc ds-failed\">RC 0012</span> <span class=\"ds-rc ds-flush\">FLUSH</span>",
+      "css": ".ds-rc{display:inline-flex;padding:3px 6px;border:1px solid transparent;border-radius:4px;font:500 11px var(--mono);white-space:nowrap}.ds-clean{background:var(--green-soft);color:var(--green)}.ds-inspect{background:var(--amber-soft);color:var(--amber)}.ds-disagrees{background:var(--red-soft);color:var(--red)}.ds-failed{background:var(--red);color:var(--surface);border-color:var(--red)}.ds-flush{color:var(--muted);border-style:dashed}"
+    },
+    {
+      "name": "Step Navigation",
+      "kind": "nav",
+      "description": "Inter navigation and outcome with an RC identifier; blue selection on a cool sidebar.",
+      "html": "<nav class=\"ds-rail\" aria-label=\"Steps\"><button class=\"ds-step\" aria-current=\"page\"><strong>Execute</strong><span class=\"ds-step-rc\">RC 0008</span><small>Inspect record-level differences</small></button></nav>",
+      "css": ".ds-rail{padding:12px;background:var(--bg);width:248px}.ds-step{display:grid;grid-template-columns:1fr auto;gap:8px;width:100%;padding:10px 8px;border:1px solid transparent;border-radius:8px;background:transparent;color:#3e506c;font:500 14px var(--font);text-align:left;cursor:pointer}.ds-step strong{font:600 12px var(--font)}.ds-step small{grid-column:1/-1;color:var(--muted);font:12px/1.3 var(--font)}.ds-step-rc{font:500 11px var(--mono);color:var(--red);background:var(--red-soft);border-radius:4px;padding:3px 6px}.ds-step:hover{background:#eaf1ff}.ds-step[aria-current=page]{background:#edf3ff;color:var(--blue-deep);border-color:#c6d3e6}.ds-step:focus-visible{outline:2px solid var(--blue);outline-offset:2px}"
+    },
+    {
+      "name": "Evidence Table",
+      "kind": "custom",
+      "description": "Cool-neutral alternate rows, Inter headers and code-like record values.",
+      "html": "<div class=\"ds-table-wrap\"><table class=\"ds-table\"><thead><tr><th>Field</th><th>COBOL</th><th>Python</th></tr></thead><tbody><tr><td>Output</td><td><code>00000000</code></td><td class=\"ds-mismatch\"><code>10000000</code></td></tr><tr><td>Status</td><td>Recorded</td><td>Recorded</td></tr></tbody></table></div>",
+      "css": ".ds-table-wrap{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:8px}.ds-table{width:100%;border-collapse:collapse;color:var(--ink);font:14px var(--font)}.ds-table th{position:sticky;top:0;text-align:left;padding:8px 10px;background:var(--bg);color:#3e506c;font:600 12px var(--font);border-bottom:1px solid #c6d3e6}.ds-table td{padding:9px 12px;border-bottom:1px solid var(--line)}.ds-table code{font:13px var(--mono);white-space:pre}.ds-table tbody tr:nth-child(even){background:#f8fafd}.ds-table tbody tr:hover{background:#eaf1ff}.ds-table tr[aria-selected=true]{background:#edf3ff;box-shadow:inset 0 0 0 1px var(--blue)}.ds-mismatch{color:var(--red)}"
+    },
+    {
+      "name": "Guide Panel",
+      "kind": "card",
+      "refersTo": "guide",
+      "description": "Step-specific guidance, controlled by the existing guide toggle.",
+      "html": "<aside class=\"ds-guide\"><strong>Guide</strong><p>Select a record to inspect its field-level evidence.</p></aside>",
+      "css": ".ds-guide{display:grid;gap:8px;padding:16px 20px;border:1px solid var(--line);border-radius:8px;background:#edf3ff;color:var(--ink);font:14px/1.5 var(--font)}.ds-guide strong{color:var(--blue-deep);font:600 13px var(--font)}.ds-guide p{margin:0;max-width:78ch}"
+    }
   ],
   "narrative": {
-    "northStar": "The Job Log",
-    "overview": "A translation run reads like a batch job's printed output. Each pipeline stage is a job step (STEP010 to STEP100) carrying a COBOL condition code, and the job's code is the worst of its steps. A mainframe engineer recognises the convention at a glance, and a judge learns it from one legend: 0000 clean, 0004 inspect, 0008 disagrees, 0012 failed closed, FLUSH not run.\n\nThe materials are green-bar continuous stationery and fanfold forms: light stock, green bands on long tables, a deep fanfold-green shell, and a two-colour ribbon where black agrees and red disagrees. There is no ornament beyond what a printout carries. Evidence comes first, and every number links to the artifact that produced it.",
-    "keyCharacteristics": ["Condition codes on every step, run and comparison cell.", "Green-bar banding in groups of three rows on every data table.", "Failed runs never disappear: they stay in each comparison, with their reason.", "Monospace only for code, data and measurements. The UI voice is Archivo."],
-    "rules": [
-      { "name": "The Two-Ribbon Rule", "body": "Red means COBOL and Python disagree, or the job refused to run. Never use red for decoration or emphasis.", "section": "colors" },
-      { "name": "The Costume Rule", "body": "Monospace sets code, records, hashes, counts and job-step identifiers (STEP050 EXECUTE), as a job log prints them. It never sets a label, button or sentence.", "section": "typography" }
+    "northStar": "Blue product style",
+    "overview": "One light-theme product identity connects the existing blue landing brand and the dashboard: white surfaces, navy text, precise blue actions and Inter interface typography. The approved existing landing look and user-provided screenshot pin the direction; this guide replaces the former green job-log world, not the verification workflow.\n\nThe interface is clear, restrained and evidence-led. Step sequence, condition codes, comparisons and inspectable artifacts remain functional product content, not a terminal costume. Small landing mascots provide personality without competing with the product or migrating into the dashboard.",
+    "keyCharacteristics": [
+      "White surfaces, navy text and blue interaction states across the product.",
+      "Inter for interface text; monospace reserved for code, hashes and RC identifiers.",
+      "Evidence remains inspectable, including failed and failed-closed runs.",
+      "Light theme only; no decorative grid, glow or animated reveals."
     ],
-    "dos": ["Do give every step, run and comparison cell its condition code (RC 0000/0004/0008/0012/FLUSH).", "Do keep failed and failed-closed runs in every comparison, with their reason, in ribbon red.", "Do band long tables in groups of three rows with green bar (#e5efdf).", "Do say \"not measured\" or \"not recorded\" when evidence is absent, never 0."],
-    "donts": ["Don't use shadows, gradients or radii above 2px.", "Don't use red for anything except disagreement or refusal.", "Don't set labels, buttons or prose in monospace.", "Don't nest a bordered box inside a panel."]
+    "rules": [
+      { "name": "The Meaning Before Color Rule", "body": "Blue is interaction, green is a measured success state, amber requests inspection and red signals a problem. Never turn a status color into the shell identity.", "section": "colors" },
+      { "name": "The No Costume Rule", "body": "Monospace is for code, hashes and RC identifiers, not navigation names, buttons, prose or ordinary measurements. A fixed-width record payload is code-like evidence, not a reason to style the whole interface as a terminal.", "section": "typography" }
+    ],
+    "dos": [
+      "Do preserve the existing blue landing brand across white/navy/blue product surfaces.",
+      "Do retain the step sequence, condition codes and inspectable evidence.",
+      "Do keep failed and failed-closed runs visible with their reason.",
+      "Do say \"not measured\" or \"not recorded\" when evidence is absent, never 0.",
+      "Do keep desktop header layout in normal flow and sidebar/main scrolling independent.",
+      "Do put mobile steps behind a disclosure before evidence."
+    ],
+    "donts": [
+      "Don't restore green shell branding, green-bar stationery or terminal-costume typography.",
+      "Don't add decorative grids, glow or animated reveals.",
+      "Don't set navigation, buttons, prose or ordinary measurements in monospace.",
+      "Don't enlarge landing mascots into dominant artwork or add them to dashboard chrome.",
+      "Don't introduce a dark theme or alter product facts as part of this visual direction."
+    ]
   }
 }
