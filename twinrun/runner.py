@@ -56,7 +56,8 @@ class Sandbox:
             "--memory=256m", "--memory-swap=256m", "--cpus=1", "--pids-limit=64",
             "--user=65534:65534", "--tmpfs", "/work:rw,exec,size=32m,mode=1777",
             "--tmpfs", "/tmp:rw,noexec,size=16m,mode=1777",
-            "--mount", f"type=bind,src={directory.resolve()},dst=/src,readonly",
+            # ":z" relabels the staging dir for SELinux hosts (Fedora/RHEL); a no-op elsewhere.
+            "-v", f"{directory.resolve()}:/src:ro,z",
             self.image, "python", "-c", WRAPPER, *args,
         ]
 

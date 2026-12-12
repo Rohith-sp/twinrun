@@ -54,7 +54,7 @@ export async function api<T>(path: string, init: RequestInit = {}, transport: ty
       const value = body.detail ?? body.error ?? body.message;
       if (value) detail = typeof value === "string" ? value : JSON.stringify(value);
     } catch { /* Keep a readable error for proxy failures. */ }
-    throw new Error(detail);
+    throw Object.assign(new Error(detail), { status: response.status });
   }
   return response.json() as Promise<T>;
 }
@@ -92,8 +92,18 @@ export function validateDecision(sensitive: boolean, decision: Decision): string
 }
 
 export async function pollRun(id: string, onUpdate: (run: Run) => void, signal: AbortSignal, transport: typeof fetch = fetch, interval = 1000): Promise<Run> {
+  let failures = 0;
   while (!signal.aborted) {
-    const run = await api<Run>(`/runs/${encodeURIComponent(id)}`, { signal }, transport);
+    let run: Run;
+    try {
+      run = await api<Run>(`/runs/${encodeURIComponent(id)}`, { signal }, transport);
+      failures = 0;
+    } catch (error) {
+      // Retry transient errors with backoff; stop on abort or a missing run.
+      if (signal.aborted || (error as { status?: number })?.status === 404 || ++failures > 5) throw error;
+      await new Promise<void>((resolve) => setTimeout(resolve, Math.min(5000, interval * 2 ** failures)));
+      continue;
+    }
     onUpdate(run);
     if (run.status === "failed") throw new Error(run.error || `Run failed during ${run.stage}. Check the evidence and try again.`);
     if (run.status === "completed") return run;

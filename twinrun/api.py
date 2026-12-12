@@ -67,6 +67,13 @@ def create_app(output_root=None):
     slots = threading.BoundedSemaphore(2)
     locks = {}
 
+    @app.middleware("http")
+    async def limit_body(request, call_next):
+        # Reject oversized bodies before they are buffered and parsed.
+        if int(request.headers.get("content-length") or 0) > 8_000_000:
+            return Response('{"detail":"request body exceeds 8 MB"}', status_code=413, media_type="application/json")
+        return await call_next(request)
+
     def locate(run_id):
         if not re.fullmatch(r"[a-f0-9]{32}", run_id):
             raise HTTPException(404, "Run not found")
@@ -173,7 +180,8 @@ def create_app(output_root=None):
     @app.get("/api/runs/{run_id}/pack")
     def download(run_id: str):
         folder = locate(run_id)
-        generate_report(folder)
+        with locks.setdefault(run_id, threading.Lock()):
+            generate_report(folder)
         memory = io.BytesIO()
         with zipfile.ZipFile(memory, "w", zipfile.ZIP_DEFLATED) as pack:
             for file in sorted(folder.rglob("*")):

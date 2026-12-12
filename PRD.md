@@ -592,11 +592,11 @@ The backend stays in Python (FastAPI). Rust was considered for speed and rejecte
 
 Revisit only if profiling shows a hot spot (most likely mutation runs with many mutants). Then replace that one function with a Rust extension (PyO3), not the whole backend.
 
-### 15.2 Brief compliance matrix
+### 15.3 Brief compliance matrix
 
 | Brief requirement | Where satisfied |
 |---|---|
-| One working modernization workflow on a real legacy module | M1 and M2 through the full pipeline (sections 7, 12) |
+| One working modernization workflow on a real legacy module | M1 through the full pipeline; M2 (CardDemo) currently fails closed at the analyzer, see `eval/results/README.md` (sections 7, 12) |
 | Bottleneck substantiated | Section 2.3 citations plus measured B0 divergences |
 | Gemini inside the product | Section 10; models per feature in README |
 | Executable checks and source traceability | Differential run, coverage, mutation; line ranges on every function (6.3, 6.4, 6.5) |

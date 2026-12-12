@@ -52,7 +52,9 @@ durable ledger. Nothing was fabricated in Clearly.
 
 `make eval` runs B0, TwinRun and TwinRun-without-repair across five seeds on M1
 and M2. Results are retained in `eval/results/` (`runs.json`, `runs.csv`,
-`summary.json`, `README.md`); per-run directories are ignored by git.
+`summary.json`, `README.md`); per-run directories are committed as retained evidence.
+
+Known limit: `m2_carddemo` fails closed (COMP/BINARY, group REDEFINES, some PERFORM/READ/IF forms are outside the supported subset); B0 on M2 timed out against Gemini before the gateway timeout was raised to 120 s. Cached replays record `original_input_tokens`/`original_output_tokens`; older retained runs show 0 tokens because they only replayed.
 
 <!-- EVAL_RESULTS -->
 

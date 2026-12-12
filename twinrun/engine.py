@@ -282,7 +282,7 @@ class Pipeline:
         provenance["translation_sha256"] = hashlib.sha256(self.code.encode()).hexdigest()
         write_json(self.root / "provenance.json", provenance)
 
-    def execute(self, code=None):
+    def execute(self, code=None, oracle=None, coverage=True):
         frozen_inputs = load_corpus(self.root / "corpus")
         with tempfile.TemporaryDirectory(prefix="twinrun-") as td:
             stage = Path(td)
@@ -290,13 +290,15 @@ class Pipeline:
             (stage / "module.cbl").write_text(self.analysis.get("expanded_source", self.source))
             for name, content in frozen_inputs.items():
                 (stage / name).write_bytes(content.encode("latin1"))
-            oracle = self.sandbox.run(stage, ["sh", "-c", "cobc -x -o /work/.twinrun-oracle module.cbl && /work/.twinrun-oracle"])
+            if oracle is None:
+                oracle = self.sandbox.run(stage, ["sh", "-c", "cobc -x -o /work/.twinrun-oracle module.cbl && /work/.twinrun-oracle"])
             (stage / "program.py").write_text(self.code if code is None else code)
             shutil.copytree(ROOT / "cobol_rt", stage / "cobol_rt", ignore=shutil.ignore_patterns("__pycache__"))
             (stage / "twinrun").mkdir()
             (stage / "twinrun/__init__.py").write_text("")
             shutil.copy(ROOT / "twinrun/runtime.py", stage / "twinrun/runtime.py")
-            python = self.sandbox.run(stage, ["python", "-m", "coverage", "run", "--data-file=/work/.coverage", "--branch", "program.py"])
+            command = ["python", "-m", "coverage", "run", "--data-file=/work/.coverage", "--branch", "program.py"] if coverage else ["python", "program.py"]
+            python = self.sandbox.run(stage, command)
         comparison = compare_execution(oracle, python)
         from twinrun.diff import compare_fields
         for file in self.analysis.get("files", []):
@@ -328,7 +330,8 @@ class Pipeline:
         results = []
         for item in mutants(self.code, self.config["max_mutants"], self.config["seed"]):
             # A mutant must break a previously passing result to be killed.
-            oracle, python, comparison = self.execute(item["python"])
+            # The corpus is frozen, so the oracle result from diff() is reused.
+            oracle, python, comparison = self.execute(item["python"], oracle=getattr(self, "oracle", None), coverage=False)
             if oracle["status"] != "ok" or python["status"] in {"environment_error", "output_limit"}:
                 status = "invalid"
             else:
