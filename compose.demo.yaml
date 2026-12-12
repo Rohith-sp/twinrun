@@ -1,0 +1,74 @@
+name: twinrun-demo
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TWINRUN_OUTPUT: /app/out
+      TMPDIR: /var/tmp/twinrun
+      TWINRUN_REVIEW_TOKEN: ${DEMO_REVIEW_TOKEN:?Run bash scripts/deploy.sh first}
+    volumes:
+      - ./out:/app/out
+      - ./.cache:/app/.cache
+      # The HOST Docker daemon resolves mounts for sibling sandboxes.
+      # Both sides must use exactly this same absolute staging path.
+      - /var/tmp/twinrun:/var/tmp/twinrun
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/frontend.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/dashboard').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    environment:
+      DEMO_PASSWORD_HASH: ${DEMO_PASSWORD_HASH:?Run bash scripts/deploy.sh first}
+      DEMO_REVIEW_TOKEN: ${DEMO_REVIEW_TOKEN:?Run bash scripts/deploy.sh first}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -S -O /dev/null http://127.0.0.1/dashboard 2>&1 | grep -q '401 Unauthorized'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"

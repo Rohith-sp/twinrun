@@ -17,3 +17,8 @@ eval/live*/*/
 
 # Impeccable working captures
 .impeccable/review/
+jarvislabs
+jarvislabs.pub
+
+# Deployment login (bcrypt hash) stays on each host.
+deploy/.env

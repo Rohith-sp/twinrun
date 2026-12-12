@@ -1,5 +1,28 @@
 # Project status
 
+## JarvisLabs demo deployment (13 Dec 2026)
+
+- Added `scripts/deploy.sh`: one-command Docker Compose setup/start, first-run
+  demo password, existing `.env` preservation, status/logs/check/stop commands.
+- Added explicit-copy app Dockerfiles and authenticated Caddy public-IP HTTP
+  proxy. Only port 80 is public; backend/frontend use private Compose networking.
+- Sandbox staging is shared at identical `/var/tmp/twinrun` paths so the host
+  Docker daemon can bind sibling containers correctly.
+- No host venv/Node installation needed. SSH keys and env files excluded from
+  build context; deployment login remains Git-ignored.
+- Guide: `docs/jarvislabs-demo.md`. HTTP remains unencrypted; use backend env
+  credentials and public sample data only. No live provider calls in smoke tests.
+- Clearly identity login still cannot connect to its daemon; local tracking used.
+- Verified locally: 187 backend tests (including Docker integration), 10 frontend
+  tests, both application image builds, healthy three-service stack, authenticated
+  dashboard/API/demo-data routing and anonymous denial, and real sibling sandbox.
+- Keyless M1 reference verification inside the deployed backend: 296/296 parity
+  (224 training, 72 held out), 38/46 COBOL statements covered.
+- Local Docker bridge DNS/published-port forwarding is impaired: image builds
+  used a test-only host-network override; routing was checked inside the Compose
+  network. VM public-IP reachability still requires the final Ubuntu smoke check.
+  Test stack stopped afterward. No provider credentials or paid model calls used.
+
 Updated 12 Dec 2026 on branch `fix/review-findings` (after merging
 `twinrun-completion`). This file is the durable status ledger.
 

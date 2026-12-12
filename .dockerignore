@@ -8,3 +8,14 @@ web/.next
 out
 artifacts
 __pycache__
+.cache
+**/__pycache__
+**/.env
+**/.env.*
+jarvislabs
+jarvislabs.pub
+**/*.pem
+**/*.key
+**/id_rsa*
+**/id_ed25519*
+deploy/.env

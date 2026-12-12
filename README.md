@@ -71,6 +71,11 @@ independent and requires explicit sign-off.
 
 ## Quick start
 
+**JarvisLabs public-IP hosting:** after pulling the deployment files on your
+Ubuntu VM, run `bash scripts/deploy.sh`. It builds and starts the backend,
+frontend and password-protected HTTP proxy with Docker Compose. See
+[the deployment guide](docs/jarvislabs-demo.md) for setup, logs and updates.
+
 Requirements: Python 3.11+, Docker, Node 20+ (for the UI), and a Gemini API key
 for live translation.
 

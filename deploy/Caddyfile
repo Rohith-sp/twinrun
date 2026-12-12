@@ -1,0 +1,20 @@
+# Public IP / HTTP demo only. Do not enter provider keys over this connection.
+:80 {
+	basic_auth {
+		demo {$DEMO_PASSWORD_HASH}
+	}
+
+	request_body {
+		max_size 8MB
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8000 {
+			header_up X-Review-Token {$DEMO_REVIEW_TOKEN}
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
