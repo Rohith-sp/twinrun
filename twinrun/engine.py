@@ -34,6 +34,8 @@ def write_json(path: Path, data):
 
 def function_name(paragraph: str) -> str:
     name = paragraph.lower().replace("-", "_")
+    if name[0].isdigit():  # COBOL allows 1000-INIT; a Python identifier cannot start with a digit
+        name = "p_" + name
     # main() and initial_state() are the module entry surface; a COBOL
     # paragraph with the same spelling must not shadow them.
     return name + "_para" if name in {"main", "initial_state"} else name

@@ -20,5 +20,27 @@ class DocumentationParagraphTests(unittest.TestCase):
         self.assertIn("DECLARATIVE SYNTAX", {u["construct"] for u in report["unsupported"]})
 
 
+class DigitLeadingParagraphTests(unittest.TestCase):
+    BODY = ("       0000-MAIN.\n           PERFORM 1000-STEP\n           STOP RUN.\n"
+            "       1000-STEP.\n           ADD 1 TO N.\n")
+    DATA = "       01  N PIC 9(3) VALUE 0.\n"
+
+    def test_digit_leading_paragraphs_split_and_resolve(self):
+        report = analyze(program(self.BODY, data=self.DATA))
+        self.assertEqual(report["unsupported"], [])
+        self.assertEqual([p["name"] for p in report["paragraphs"]], ["0000-MAIN", "1000-STEP"])
+        self.assertEqual(report["calls"][0]["to"], "1000-STEP")
+
+    def test_unknown_digit_leading_target_still_rejected(self):
+        body = "       0000-MAIN.\n           PERFORM 2000-NOPE\n           STOP RUN.\n"
+        report = analyze(program(body))
+        self.assertIn("UNRESOLVED PERFORM", {u["construct"] for u in report["unsupported"]})
+
+    def test_python_name_is_valid_identifier(self):
+        from twinrun.engine import function_name
+        self.assertEqual(function_name("1000-STEP"), "p_1000_step")
+        self.assertTrue(function_name("0000-MAIN").isidentifier())
+
+
 if __name__ == "__main__":
     unittest.main()

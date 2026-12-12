@@ -12,9 +12,11 @@ from twinrun.runtime import parse_pic
 
 
 _NAME = r"[A-Z][A-Z0-9-]*"
+# Paragraph names may start with a digit (0000-MAIN) but need at least one letter.
+_PARA = r"(?=[A-Z0-9-]*[A-Z])[A-Z0-9][A-Z0-9-]*"
 _LITERAL = r"""'(?:[^']|'')*'|"(?:[^"]|"")*" """
 _QUOTED = re.compile(_LITERAL.strip())
-_TOKEN = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|[A-Za-z][A-Za-z0-9-]*|[+-]?\d+(?:\.\d+)?|>=|<=|<>|\*\*|[=<>+*/(),.-]""")
+_TOKEN = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|[A-Za-z][A-Za-z0-9-]*|(?=[A-Za-z0-9-]*[A-Za-z])\d[A-Za-z0-9-]*|[+-]?\d+(?:\.\d+)?|>=|<=|<>|\*\*|[=<>+*/(),.-]""")
 _VERBS = {
     "MOVE", "COMPUTE", "ADD", "SUBTRACT", "MULTIPLY", "DIVIDE", "IF", "ELSE",
     "END-IF", "EVALUATE", "WHEN", "END-EVALUATE", "PERFORM", "END-PERFORM",
@@ -404,7 +406,7 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
         first = first[0].upper() if first else ""
         operand_continuation = (
             line > procedure_line and first not in _VERBS | _UNSUPPORTED_VERBS and
-            not re.fullmatch(rf"{_NAME}\.", _mask(text)) and
+            not re.fullmatch(rf"{_PARA}\.", _mask(text)) and
             not re.match(r"(?:NOT\s+)?(?:ON\s+(?:SIZE ERROR|OVERFLOW)|AT END)\b", _mask(text)) and
             logical and not logical[-1][1].rstrip().endswith(".") and
             re.match(r"(?:STRING|UNSTRING|COMPUTE|ADD|SUBTRACT|MULTIPLY|DIVIDE)\b", logical[-1][1], re.I))
@@ -431,7 +433,7 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
         if lines[line - 1][6] != " ":
             reject(line, "CONTINUATION" if lines[line - 1][6] == "-" else "SOURCE INDICATOR",
                    current["name"] if current else None)
-        paragraph_match = re.fullmatch(rf"({_NAME})\.", upper)
+        paragraph_match = re.fullmatch(rf"({_PARA})\.", upper)
         if paragraph_match and paragraph_match[1] not in _VERBS | _UNSUPPORTED_VERBS:
             current = {"name": paragraph_match[1], "line": line, "start": line,
                        "end": len(lines), "source": "", "reads": [], "writes": []}
@@ -471,7 +473,7 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
             verb = segment[0].upper()
             body = " ".join(segment).rstrip(" .")
             masked = _mask(body)
-            identifiers = set(re.findall(_NAME, masked))
+            identifiers = set(re.findall(rf"(?<![A-Z0-9-]){_PARA}", masked))
             refs = identifiers & all_names
             reads, writes = set(refs), set()
             if verb not in _VERBS:
@@ -616,7 +618,7 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
                     hazard("REDEFINES", line, name, f"{ref} shares storage with an explicit overlay.")
             if verb == "PERFORM" and len(segment) > 1:
                 callee = segment[1].upper()
-                if re.fullmatch(_NAME, callee) and callee not in {"UNTIL", "VARYING", "WITH", "TEST"}:
+                if re.fullmatch(_PARA, callee) and callee not in {"UNTIL", "VARYING", "WITH", "TEST"}:
                     report["calls"].append({"from": name, "to": callee, "line": line})
             reads, writes = storage_refs(reads), storage_refs(writes)
             current["reads"] = sorted(set(current["reads"]) | reads)
@@ -697,7 +699,7 @@ def _validate_statement(body, verb, names, line, paragraph, reject):
         "UNSTRING": rf"UNSTRING\s+{atom}\s+DELIMITED\s+BY\s+(?:ALL\s+)?{atom}"
                     rf"(?:\s+OR\s+(?:ALL\s+)?{atom})*\s+INTO\s+{receiving}(?:\s+{receiving})*"
                     rf"(?:\s+WITH\s+POINTER\s+{identifier})?(?:\s+TALLYING\s+IN\s+{identifier})?{overflow}",
-        "PERFORM": rf"PERFORM\s+(?:{identifier}(?:\s+(?:{atom}\s+TIMES|UNTIL\s+{condition}))?|{atom}\s+TIMES|UNTIL\s+{condition}|VARYING\s+{identifier}\s+FROM\s+{atom}\s+BY\s+{atom}\s+UNTIL\s+{condition})",
+        "PERFORM": rf"PERFORM\s+(?:(?:{identifier}|{_PARA})(?:\s+(?:{atom}\s+TIMES|UNTIL\s+{condition}))?|{atom}\s+TIMES|UNTIL\s+{condition}|VARYING\s+{identifier}\s+FROM\s+{atom}\s+BY\s+{atom}\s+UNTIL\s+{condition})",
         "DISPLAY": rf"DISPLAY\s+{atom}(?:\s+{atom})*",
         "INITIALIZE": rf"INITIALIZE\s+{identifier}(?:\s+{identifier})*",
         "READ": rf"READ\s+{identifier}(?:\s+(?:NOT\s+)?AT END)?",
