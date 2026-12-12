@@ -65,3 +65,26 @@ class TranslationValidationTests(unittest.TestCase):
                      "f = pow\nx = f(10, -2)", "import builtins as b\nf = getattr(b, 'float')"):
             with self.subTest(code=code), self.assertRaises(ValueError):
                 validate_translation({"python": code, "source_lines": [1, 2], "assumptions": []})
+
+
+class IntegerArithmeticTests(unittest.TestCase):
+    def check(self, code):
+        return validate_translation({"python": code, "source_lines": [1, 2], "assumptions": []})
+
+    def test_counter_and_index_arithmetic_is_allowed(self):
+        self.check("def loop(state):\n    i = 0\n    while i < 3:\n        i += 1\n    return i * 2\n")
+        self.check("def table(state):\n    for i in range(len(state['ROWS'])):\n        j = i + 1\n        state['ROWS'][j - 1] = j\n")
+
+    def test_field_values_and_their_aliases_stay_forbidden(self):
+        for code in (
+            "def f(state):\n    x = state['AMT']\n    return x + 1\n",
+            "def f(state):\n    n = 0\n    n = state['AMT']\n    return n + 1\n",
+            "def f(state):\n    total = 0\n    total += state['AMT']\n",
+            "def f(state, n):\n    return n + 1\n",
+            "import cobol_rt\ndef f(state):\n    x = cobol_rt.add(1, 2)\n    return x * 2\n",
+            "def f(state):\n    for x in state['ROWS']:\n        y = x + 1\n",
+            "def f(state):\n    i = 0\n    return i / 2\n",
+            "def f(state):\n    i = int(state['AMT'])\n    return i + 1\n",
+        ):
+            with self.subTest(code=code), self.assertRaises(ValueError):
+                self.check(code)

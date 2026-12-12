@@ -57,6 +57,78 @@ def validate_module(code: str) -> str:
     return code
 
 
+_INDEX_OPS = (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Mod)
+
+
+def _integer_names(tree: ast.AST) -> set[str]:
+    """Names that only ever hold plain integers built from counters and literals.
+
+    Fixed point over every binding: a name is an integer name only if each value
+    bound to it is itself integer-clean (int literals, other integer names,
+    len(...), arithmetic of those) or it is a loop over range(<clean>). Function
+    parameters and anything derived from a subscript, attribute or other call
+    (state['FIELD'], cobol_rt results, Decimal) are never integer names.
+    """
+    bindings, excluded = {}, set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            excluded.update(a.arg for a in node.args.args + node.args.kwonlyargs + node.args.posonlyargs)
+            if node.args.vararg:
+                excluded.add(node.args.vararg.arg)
+            if node.args.kwarg:
+                excluded.add(node.args.kwarg.arg)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    bindings.setdefault(target.id, []).append(node.value)
+                else:
+                    # Tuple unpacking rebinds names; subscript targets (rows[i] = x) do not.
+                    excluded.update(n.id for n in ast.walk(target)
+                                    if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store))
+        elif isinstance(node, (ast.AugAssign, ast.AnnAssign)) and isinstance(node.target, ast.Name):
+            bindings.setdefault(node.target.id, []).append(node.value if node.value is not None else ast.Constant(None))
+        elif isinstance(node, (ast.For, ast.comprehension)):
+            names = [n.id for n in ast.walk(node.target) if isinstance(n, ast.Name)]
+            is_range = (isinstance(node.target, ast.Name) and isinstance(node.iter, ast.Call)
+                        and isinstance(node.iter.func, ast.Name) and node.iter.func.id == "range")
+            # range(a, b, c) yields integers iff every bound is integer-clean.
+            value = ast.Constant(None)
+            if is_range and node.iter.args and not node.iter.keywords:
+                value = node.iter.args[0]
+                for argument in node.iter.args[1:]:
+                    value = ast.BinOp(value, ast.Add(), argument)
+            for name in names:
+                bindings.setdefault(name, []).append(value)
+        elif isinstance(node, (ast.With, ast.ExceptHandler, ast.NamedExpr, ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal)):
+            excluded.update(n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store))
+            if isinstance(node, ast.ExceptHandler) and node.name:
+                excluded.add(node.name)
+    names = set(bindings) - excluded
+    changed = True
+    while changed:
+        changed = False
+        for name in list(names):
+            if not all(_integer_clean(value, names) for value in bindings[name]):
+                names.discard(name)
+                changed = True
+    return names
+
+
+def _integer_clean(node: ast.AST, names: set[str]) -> bool:
+    if isinstance(node, ast.Constant):
+        return type(node.value) is int
+    if isinstance(node, ast.Name):
+        return node.id in names
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return _integer_clean(node.operand, names)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, _INDEX_OPS):
+        return _integer_clean(node.left, names) and _integer_clean(node.right, names)
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "len"
+            and len(node.args) == 1 and not node.keywords):
+        return True  # len() is an int whatever its argument
+    return False
+
+
 def validate_translation(result: object) -> dict:
     if not isinstance(result, dict):
         raise ValueError("translation must be an object")
@@ -74,15 +146,20 @@ def validate_translation(result: object) -> dict:
     except SyntaxError as exc:
         raise ValueError("invalid Python") from exc
     forbidden = {"round", "float", "complex", "pow"}
+    # Plain integer arithmetic on counters and indices keeps code readable;
+    # anything touching a COBOL field value must still go through cobol_rt.
+    integers = _integer_names(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.AugAssign):
-            raise ValueError("augmented arithmetic must use cobol_rt")
+            if not (isinstance(node.target, ast.Name) and node.target.id in integers
+                    and isinstance(node.op, _INDEX_OPS) and _integer_clean(node.value, integers)):
+                raise ValueError("augmented arithmetic on COBOL values must use cobol_rt")
         if isinstance(node, ast.BinOp):
             constant_text = (isinstance(node.op, ast.Add)
                              and isinstance(node.left, ast.Constant) and isinstance(node.left.value, str)
                              and isinstance(node.right, ast.Constant) and isinstance(node.right.value, str))
-            if not constant_text:
-                raise ValueError("numeric arithmetic must use cobol_rt")
+            if not constant_text and not _integer_clean(node, integers):
+                raise ValueError("numeric arithmetic on COBOL values must use cobol_rt")
         if isinstance(node, ast.Constant) and isinstance(node.value, (float, complex)):
             raise ValueError("float and complex literals are not supported")
         # Reject references, not merely direct calls: f = float is still a bypass.
