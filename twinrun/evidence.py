@@ -38,6 +38,49 @@ def _identity(function):
     return function.get("id", function.get("function_id", function.get("name", "")))
 
 
+def _file_hash(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+def _snapshot(run_dir):
+    """Bind callback evidence to execution output and the exact input artifacts.
+
+    Fingerprint both actual files and provenance identities: neither a stale
+    manifest nor an independently updated manifest may restore an old verdict.
+    Report-only provenance enrichment deliberately does not change this identity.
+    """
+    provenance = _load(run_dir / "provenance.json", {})
+    corpus = run_dir / "corpus"
+    corpus_hash = provenance.get("corpus_sha256")
+    if corpus.is_dir():
+        digest = hashlib.sha256()
+        for path in sorted(corpus.rglob("*")):
+            if path.is_file():
+                data = path.read_bytes()
+                digest.update(path.relative_to(corpus).as_posix().encode()
+                              + b"\0" + str(len(data)).encode() + b"\0" + data)
+        corpus_hash = digest.hexdigest()
+    identity = {key: provenance[key] for key in
+                ("source_sha256", "translation_sha256", "corpus_sha256", "copybooks")
+                if key in provenance}
+    return {
+        "run_evidence_hash": _file_hash(run_dir / "result.json"),
+        "source_hash": _file_hash(run_dir / "source.cbl") or provenance.get("source_sha256"),
+        "translation_hash": (_file_hash(run_dir / "translation" / "program.py")
+                             or provenance.get("translation_sha256")),
+        "corpus_hash": corpus_hash,
+        "provenance_identity_hash": hashlib.sha256(
+            json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+    }
+
+
+def _current_rerun(decision, snapshot):
+    # Legacy/unbound rows remain visible in the audit trail, never as live evidence.
+    return (snapshot["run_evidence_hash"] is not None and decision.get("rerun") is True
+            and isinstance(decision.get("evidence"), dict)
+            and all(key in decision and decision[key] == value for key, value in snapshot.items()))
+
+
 def _trust(function):
     return classify_function(function.get("parity", False), function.get("reached", False),
                              function.get("branch_coverage", -1), function.get("survivors", -1),
@@ -86,9 +129,10 @@ def generate_report(run_dir: Path):
              "parity on tested inputs only, never equivalence on unseen inputs.</p>",
              "<h2>Generated and tested functions</h2>"]
     functions = _functions(result)
+    snapshot = _snapshot(run_dir)
     for line in (run_dir / "decisions.jsonl").read_text().splitlines():
         decision = json.loads(line)
-        if decision.get("rerun") and isinstance(decision.get("evidence"), dict):
+        if _current_rerun(decision, snapshot):
             for index, function in enumerate(functions):
                 if _identity(function) == decision.get("function_id"):
                     # Do not inherit absent checks from the old passing result.
@@ -147,7 +191,8 @@ def append_decision(run_dir, function_id, kind, reviewer, *, sensitive=False, re
     """Append a reviewed decision; rerun(function_id, python) returns fresh evidence.
 
     Acceptance requires complete TESTED evidence. Edited code cannot inherit an old
-    result; even a later acceptance uses the most recent edit's rerun evidence.
+    result. Callback evidence overlays only the unchanged execution snapshot and
+    source/translation/corpus identity it was recorded against; fresh results win.
     """
     run_dir = Path(run_dir)
     if kind not in {"accept", "edit", "reject"}:
@@ -161,11 +206,12 @@ def append_decision(run_dir, function_id, kind, reviewer, *, sensitive=False, re
     analysis = _load(run_dir / "analysis.json", {})
     sensitive = bool(sensitive or _sensitive(function, analysis))
     evidence = function
+    snapshot = _snapshot(run_dir)
     path = run_dir / "decisions.jsonl"
     if path.exists():
         for line in path.read_text().splitlines():
             previous = json.loads(line)
-            if previous.get("function_id") == function_id and "evidence" in previous:
+            if previous.get("function_id") == function_id and _current_rerun(previous, snapshot):
                 evidence = previous["evidence"]
                 sensitive = sensitive or previous.get("sensitive", False)
     if kind == "edit" and python is None:
@@ -186,7 +232,8 @@ def append_decision(run_dir, function_id, kind, reviewer, *, sensitive=False, re
             raise ValueError("sensitive acceptance requires sign-off and a typed reason")
     row = {"timestamp": datetime.now(timezone.utc).isoformat(), "reviewer": reviewer.strip(),
            "function_id": function_id, "kind": kind, "sensitive": sensitive,
-           "reason": reason, "signoff": signoff is True, "trust": trust, "evidence": evidence}
+           "reason": reason, "signoff": signoff is True, "trust": trust, "evidence": evidence,
+           **_snapshot(run_dir)}
     if python is not None:
         row["python"] = python
         row["python_hash"] = hashlib.sha256(python.encode()).hexdigest()

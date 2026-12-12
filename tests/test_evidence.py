@@ -95,3 +95,71 @@ class EvidenceTests(unittest.TestCase):
             (root / "ledger.jsonl").write_text(json.dumps({**event, "attempt": 3}) + "\n")
             generate_report(root)
             self.assertEqual(json.loads((root / "provenance.json").read_text())["generations"], [event])
+
+    def test_later_function_edit_regression_supersedes_old_passing_decision(self):
+        import hashlib
+        from twinrun.evidence import append_decision, generate_report
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            passed = {"parity": True, "reached": True, "branch_coverage": 1, "survivors": 0}
+            failed = {**passed, "parity": False}
+            def write_result(revision, f, g):
+                (root / "result.json").write_text(json.dumps({
+                    "revision": revision, "functions": [{"id": "F", **f}, {"id": "G", **g}]}))
+            write_result(0, passed, passed)
+            def rerun_f(*args):
+                write_result(1, passed, passed)
+                return passed
+            row = append_decision(root, "F", "edit", "Ada", python="def f(): pass", rerun=rerun_f)
+            self.assertEqual(row.get("run_evidence_hash"),
+                             hashlib.sha256((root / "result.json").read_bytes()).hexdigest())
+            def rerun_g(*args):
+                write_result(2, failed, passed)
+                return passed
+            append_decision(root, "G", "edit", "Ada", python="def g(): pass", rerun=rerun_g)
+            with self.assertRaises(ValueError):
+                append_decision(root, "F", "accept", "Ada")
+            self.assertIn("F — UNTESTED", generate_report(root).read_text())
+
+    def test_historical_rerun_requires_same_source_translation_and_corpus(self):
+        from twinrun.evidence import append_decision, generate_report
+        changes = ("source.cbl", "translation/program.py", "corpus/input.dat",
+                   "source_sha256", "translation_sha256", "corpus_sha256")
+        for change in changes:
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / "translation").mkdir()
+                (root / "corpus").mkdir()
+                for path in ("source.cbl", "translation/program.py", "corpus/input.dat"):
+                    (root / path).write_text("original")
+                provenance = {"source_sha256": "source1", "translation_sha256": "translation1",
+                              "corpus_sha256": "corpus1"}
+                (root / "provenance.json").write_text(json.dumps(provenance))
+                passed = {"parity": True, "reached": True, "branch_coverage": 1, "survivors": 0}
+                (root / "result.json").write_text(json.dumps({
+                    "functions": [{"id": "F", **passed, "parity": False}]}))
+                row = append_decision(root, "F", "edit", "Ada", python="pass", rerun=lambda *a: passed)
+                self.assertTrue(row.get("translation_hash"))
+                self.assertTrue(row.get("corpus_hash"))
+                self.assertIn("F — TESTED", generate_report(root).read_text())
+                if change.endswith("_sha256"):
+                    provenance[change] = "changed"
+                    (root / "provenance.json").write_text(json.dumps(provenance))
+                else:
+                    (root / change).write_text("changed")
+                with self.assertRaises(ValueError):
+                    append_decision(root, "F", "accept", "Ada")
+                self.assertIn("F — UNTESTED", generate_report(root).read_text())
+
+    def test_legacy_decision_without_snapshot_cannot_restore_passing_evidence(self):
+        from twinrun.evidence import append_decision, generate_report
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            passed = {"parity": True, "reached": True, "branch_coverage": 1, "survivors": 0}
+            (root / "result.json").write_text(json.dumps({
+                "functions": [{"id": "F", **passed, "parity": False}]}))
+            (root / "decisions.jsonl").write_text(json.dumps({
+                "function_id": "F", "rerun": True, "evidence": passed}) + "\n")
+            with self.assertRaises(ValueError):
+                append_decision(root, "F", "accept", "Ada")
+            self.assertIn("F — UNTESTED", generate_report(root).read_text())

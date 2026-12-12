@@ -1,0 +1,10 @@
+{
+  "name": "m2_carddemo",
+  "source": "program.cbl",
+  "copybooks": "copybooks",
+  "inputs": "inputs",
+  "license": "Apache-2.0",
+  "source_url": "https://github.com/aws-samples/aws-mainframe-modernization-carddemo/blob/59cc6c2fd7ebd7ef7925cad552a01a4b8b6e4d5e/app/cbl/CBCUS01C.cbl",
+  "commit": "59cc6c2fd7ebd7ef7925cad552a01a4b8b6e4d5e",
+  "public_source": true
+}

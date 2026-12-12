@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 import subprocess
+import os
 
 from twinrun.runner import Sandbox, compare_execution
 
@@ -39,3 +40,39 @@ class RunnerTests(unittest.TestCase):
         result = compare_execution(left, right)
         self.assertFalse(result["parity"])
         self.assertEqual(result["outputs"]["out.dat"]["differences"][0]["record"], 1)
+
+    def test_different_record_separators_are_not_byte_parity(self):
+        left = {"status": "ok", "stdout": "a\n", "stderr": "", "exit_code": 0, "files": {}}
+        self.assertFalse(compare_execution(left, {**left, "stdout": "a\r\n"})["parity"])
+
+    def test_deleted_inputs_differ_from_unchanged_inputs(self):
+        left = {"status": "ok", "stdout": "", "stderr": "", "exit_code": 0, "files": {}}
+        self.assertFalse(compare_execution(left, {**left, "deleted_files": ["input.dat"]})["parity"])
+
+    @unittest.skipUnless(os.getenv("TWINRUN_INTEGRATION") == "1", "Docker integration opt-in")
+    def test_output_limit_is_not_a_silent_truncated_success(self):
+        with tempfile.TemporaryDirectory() as td:
+            directory = Path(td)
+            directory.chmod(0o755)
+            (directory / "program.py").write_text("print('X' * 1100000)\n")
+            result = Sandbox().run(directory, ["python", "program.py"])
+            self.assertEqual(result["status"], "output_limit")
+
+    @unittest.skipUnless(os.getenv("TWINRUN_INTEGRATION") == "1", "Docker integration opt-in")
+    def test_modified_input_files_are_captured_as_outputs(self):
+        with tempfile.TemporaryDirectory() as td:
+            directory = Path(td)
+            directory.chmod(0o755)
+            (directory / "input.dat").write_text("original")
+            (directory / "program.py").write_text("open('input.dat', 'w').write('modified')\n")
+            result = Sandbox().run(directory, ["python", "program.py"])
+            self.assertEqual(result["files"]["input.dat"], "modified")
+
+    @unittest.skipUnless(os.getenv("TWINRUN_INTEGRATION") == "1", "Docker integration opt-in")
+    def test_application_dotfiles_are_not_hidden_from_comparison(self):
+        with tempfile.TemporaryDirectory() as td:
+            directory = Path(td)
+            directory.chmod(0o755)
+            (directory / "program.py").write_text("open('.out.dat', 'w').write('evidence')\n")
+            result = Sandbox().run(directory, ["python", "program.py"])
+            self.assertEqual(result["files"][".out.dat"], "evidence")

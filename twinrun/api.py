@@ -1,0 +1,188 @@
+"""Local API for the review UI. Bind to loopback; do not expose without auth."""
+
+import ast
+import io
+import json
+import os
+import re
+import threading
+import uuid
+import zipfile
+from pathlib import Path
+from typing import Literal
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+
+from twinrun.analyze import analyze
+from twinrun.engine import Pipeline, ROOT, write_json
+from twinrun.evidence import append_decision, generate_report
+from twinrun.pipeline import safe_name, load_corpus
+
+
+class Submission(BaseModel):
+    name: str = Field(max_length=128)
+    source: str = Field(max_length=1_000_000)
+    copybooks: dict[str, str] = Field(default_factory=dict)
+    inputs: dict[str, str] = Field(default_factory=dict)
+    public_source: Literal[True]
+    replay: bool = False
+    generate_inputs: bool = True
+    mutation: bool = True
+    repair: bool = True
+
+
+class Decision(BaseModel):
+    function_id: str = Field(max_length=128)
+    kind: Literal["accepted", "edited", "rejected"]
+    reviewer: str = Field(min_length=1, max_length=128)
+    reason: str = Field(default="", max_length=2000)
+    signoff: bool = False
+    python: str | None = Field(default=None, max_length=1_000_000)
+
+
+def validate_submission(request):
+    safe_name(request.name)
+    if len(request.copybooks) + len(request.inputs) > 32:
+        raise ValueError("at most 32 supporting files are allowed")
+    for name in [*request.copybooks, *request.inputs]:
+        safe_name(name)
+    if sum(len(value.encode()) for value in [*request.inputs.values(), *request.copybooks.values()]) > 5_000_000:
+        raise ValueError("supporting files exceed 5 MB")
+    return analyze(request.source, copybooks=request.copybooks)
+
+
+def load_sample():
+    sample = ROOT / "samples/m1_interest"
+    manifest = json.loads((sample / "manifest.json").read_text())
+    return {"name": Path(manifest["source"]).name, "source": (sample / manifest["source"]).read_text(),
+            "copybooks": {p.name: p.read_text() for p in (sample / manifest["copybooks"]).glob("*") if p.is_file()},
+            "inputs": {p.name: p.read_text() for p in (sample / manifest["inputs"]).glob("*") if p.is_file()}}
+
+
+def create_app(output_root=None):
+    root = Path(output_root or os.getenv("TWINRUN_OUTPUT", ROOT / "out"))
+    app = FastAPI(title="TwinRun", version="0.1.0")
+    slots = threading.BoundedSemaphore(2)
+    locks = {}
+
+    def locate(run_id):
+        if not re.fullmatch(r"[a-f0-9]{32}", run_id):
+            raise HTTPException(404, "Run not found")
+        matches = list(root.glob(f"*/{run_id}/state.json"))
+        if not matches:
+            raise HTTPException(404, "Run not found")
+        return matches[0].parent
+
+    @app.get("/api/health")
+    def health():
+        return {"status": "ok", "model_configured": bool(os.getenv("GEMINI_MODEL")),
+                "credentials_configured": bool(os.getenv("GEMINI_API_KEY"))}
+
+    @app.get("/api/sample")
+    def sample():
+        return load_sample()
+
+    @app.post("/api/analyze")
+    def analyze_source(request: Submission):
+        try:
+            return validate_submission(request)
+        except (ValueError, UnicodeError) as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @app.post("/api/runs", status_code=202)
+    def start_run(request: Submission, background: BackgroundTasks):
+        try:
+            validate_submission(request)
+        except (ValueError, UnicodeError) as exc:
+            raise HTTPException(422, str(exc)) from None
+        if not slots.acquire(blocking=False):
+            raise HTTPException(429, "Two runs are already active; retry when a slot is available")
+        run_id = uuid.uuid4().hex
+        run_dir = root / Path(request.name).stem / run_id
+        try:
+            pipeline = Pipeline(request.name, request.source, request.copybooks, request.inputs,
+                                run_dir, public_source=True, replay=request.replay)
+        except Exception:
+            slots.release()
+            raise
+        def execute():
+            try:
+                pipeline.run(mutation=request.mutation, repair=request.repair, generate_inputs=request.generate_inputs)
+            except Exception:
+                # Pipeline persists a redacted error and partial ledger.
+                pass
+            finally:
+                slots.release()
+        background.add_task(execute)
+        return {"id": run_id, "status": "queued"}
+
+    @app.get("/api/runs/{run_id}")
+    def get_run(run_id: str):
+        folder = locate(run_id)
+        state = json.loads((folder / "state.json").read_text())
+        for filename, key in (("result.json", "result"), ("analysis.json", "analysis")):
+            if (folder / filename).exists():
+                state[key] = json.loads((folder / filename).read_text())
+        for filename, key in (("ledger.jsonl", "ledger"), ("decisions.jsonl", "decisions")):
+            state[key] = [json.loads(line) for line in (folder / filename).read_text().splitlines() if line] if (folder / filename).exists() else []
+        return state
+
+    @app.post("/api/runs/{run_id}/decisions")
+    def decide(run_id: str, decision: Decision):
+        folder = locate(run_id)
+        lock = locks.setdefault(run_id, threading.Lock())
+        if not lock.acquire(blocking=False):
+            raise HTTPException(409, "Review rerun already active")
+        try:
+            state = json.loads((folder / "state.json").read_text())
+            if state["status"] != "completed":
+                raise HTTPException(409, "Run must complete before review")
+            def rerun(function_id, python):
+                request = json.loads((folder / "request.json").read_text())
+                previous = (folder / "translation/program.py").read_text()
+                tree = ast.parse(previous)
+                target = next((node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == function_id), None)
+                replacement = ast.parse(python)
+                if target is None or len(replacement.body) != 1 or not isinstance(replacement.body[0], ast.FunctionDef) or replacement.body[0].name != function_id:
+                    raise ValueError("Edit must contain exactly the selected function")
+                tree.body[tree.body.index(target)] = replacement.body[0]
+                pipeline = Pipeline(**request, run_dir=folder)
+                pipeline.analysis = json.loads((folder / "analysis.json").read_text())
+                pipeline.metadata = json.loads((folder / "translation/functions.json").read_text())
+                pipeline.inputs = load_corpus(folder / "corpus")
+                pipeline.code = ast.unparse(ast.fix_missing_locations(tree)) + "\n"
+                pipeline.save_translation("human-edited")
+                pipeline.diff()
+                pipeline.mutate()
+                pipeline.report()
+                pipeline.state("completed")
+                return next(item for item in pipeline.result["functions"] if item["id"] == function_id)
+            row = append_decision(folder, decision.function_id,
+                                  {"accepted": "accept", "edited": "edit", "rejected": "reject"}[decision.kind],
+                                  decision.reviewer, reason=decision.reason, signoff=decision.signoff,
+                                  python=decision.python, rerun=rerun)
+            generate_report(folder)
+            return row
+        except (ValueError, SyntaxError) as exc:
+            raise HTTPException(422, str(exc)) from None
+        finally:
+            lock.release()
+
+    @app.get("/api/runs/{run_id}/pack")
+    def download(run_id: str):
+        folder = locate(run_id)
+        generate_report(folder)
+        memory = io.BytesIO()
+        with zipfile.ZipFile(memory, "w", zipfile.ZIP_DEFLATED) as pack:
+            for file in sorted(folder.rglob("*")):
+                if file.is_file() and not file.is_symlink() and not file.name.endswith(".tmp"):
+                    pack.write(file, str(file.relative_to(folder)))
+        return Response(memory.getvalue(), media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="twinrun-{run_id}.zip"'})
+
+    return app
+
+
+app = create_app()

@@ -1,0 +1,8 @@
+       01 STATEMENT-RECORD.
+          05 OUT-ID PIC 9(6).
+          05 OUT-NAME PIC X(8).
+          05 OUT-STATUS PIC X.
+          05 OUT-INTEREST PIC +999.99.
+          05 OUT-BALANCE PIC +99999.99.
+          05 OUT-UNSIGNED PIC 9(3)V99.
+          05 OUT-NEXT-DATE PIC 9(8).

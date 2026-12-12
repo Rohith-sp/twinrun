@@ -6,6 +6,8 @@ import random
 
 
 def mutants(source: str, cap: int = 12, seed: int = 42) -> list[dict]:
+    if cap <= 0:
+        return []
     tree = ast.parse(source)
     candidates = []
     for fn in (node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)):

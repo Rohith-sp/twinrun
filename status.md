@@ -1,44 +1,75 @@
 # Project status
 
-## Current work: stages 1–3
+Branch `twinrun-completion`. Work stays in the original checkout; no worktree.
+Clearly's workspace daemon was disconnected for the build, so this file is the
+durable ledger. Nothing was fabricated in Clearly.
 
-Scope expanded by user: complete the PRD pipeline, API and connected review UI on branch `twinrun-completion`; commit and push incremental milestones. No additional worktree is used.
+## Completed
 
-### Active work packages
-- Parser/runtime and conformance: in progress.
-- Gemini gateway, ledger, evidence and review guardrails: in progress.
-- Container runner, mutation, corpus and orchestration: in progress.
-- Real API-connected frontend: in progress.
-- Clearly tracking could not connect to its daemon; this file is the local work ledger for all packages.
-- Restricted runtime image built successfully with Python 3.12.12, GnuCOBOL 3.1.2 and coverage 7.13.0.
-- Runner security/timeout/record tests, corpus/dependency tests and seeded mutation tests ran RED→GREEN.
-- Commit `0937492` pushed to `origin/twinrun-completion`.
-- Gateway/evidence package: cache-only keyless replay, structured-response retries, forced 429, full jitter/Retry-After, token accounting, unknown-price handling, append-only ledger, deterministic trust and sensitive review gates implemented with tests.
-- Latest backend integration run: 114 tests passed including Docker conformance and full source→execution→report test.
-- Frontend package: 8 API/client tests and lint passed in parent verification; child also reported build and 3 fixture-backed browser tests passing. Actual API/browser integration still being checked.
-- Local `.env` credentials became available. A live Gemini structured-response health call succeeded. Initial live translation runs exposed unknown-pricing and source-range validation issues; failures retained in `out/fee/` ledgers, fixes test-driven. A subsequent live run correctly reported a real DISPLAY formatting mismatch rather than passing it.
+- **Analyzer** (`twinrun/analyze.py`): fixed-format parsing, COPY expansion,
+  paragraphs, PERFORM call graph, data layouts, level-88, EVALUATE,
+  STRING/UNSTRING, OCCURS, elementary REDEFINES, hazards, and fail-closed
+  unsupported-construct reporting.
+- **Runtime** (`twinrun/runtime.py`, `cobol_rt/`): PIC parsing, decimal
+  assignment/rounding, MOVE, packed decimals, record codecs, sequential and
+  line-sequential files, STRING/UNSTRING, DISPLAY, comparison, `API_REFERENCE`.
+- **Gemini gateway** (`twinrun/gateway.py`): the only model boundary;
+  structured-schema validation, bounded retries with jitter, `Retry-After`
+  cap, response cache/replay, token/cost ledger, secret redaction.
+- **Sandbox and comparison** (`twinrun/runner.py`): Docker-only execution with
+  no network, read-only root, dropped capabilities and resource limits; output,
+  file, separator and field-layout comparison; output-limit and deleted-input
+  detection.
+- **Pipeline** (`twinrun/engine.py`): frozen hash-verified corpus, per-paragraph
+  translation with validated assembly, diff, bounded repair, mutation, trust
+  labels, provenance, state persistence, HTML report and evidence ZIP.
+- **Evidence and review** (`twinrun/evidence.py`): deterministic trust labels,
+  sensitive sign-off, decision log bound to evidence hashes, escaped report.
+- **API and CLI** (`twinrun/api.py`, `twinrun/cli.py`): health/sample/analyze/
+  runs/decisions/pack endpoints; analyze/gen-inputs/translate/diff/mutate/repair/
+  run/baseline/report/review/eval/serve commands.
+- **Frontend** (`web/`): Next.js review UI connected to the real API: sample or
+  file upload, byte-preserving binary seeds, copybooks, public-source consent,
+  analysis/polling, review/decisions, evidence download; responsive layouts.
+- **Samples**: `samples/m1_interest` (self-written MIT, planted hazards) and
+  `samples/m2_carddemo` (real AWS CardDemo `CBCUS01C`, pinned commit, licence,
+  provenance, conformance tests).
+- **Docs**: `README.md`, this ledger, `decisions.md`, `docs/cobol_rt_limits.md`,
+  `docs/pilot.md`, `LICENSE`, `.env.example`, `Makefile`.
 
-- Planning: implementation plan in `docs/superpowers/plans/2026-12-12-stages-1-3.md`.
-- Environment: Docker is available; `cobc` and pytest are not installed on the host. Tests use standard-library unittest.
-- Built `Dockerfile.gnucobol` and ran `samples/fee.cbl` with GnuCOBOL in a network-disabled container; output was `0.13`.
-- Added experimental fixed-format paragraph/ROUNDED inventory, decimal assignment, newline record comparison, basic translation validation and a minimal Gemini HTTP client. These are covered by test-first unit tests.
-- Work now resides on branch `twinrun-completion` in the original checkout; changes remain uncommitted.
-- **Stages 1–3 are not complete.** These components are building blocks, not a runnable translation pipeline.
+## Verification (latest)
 
-## Pending
+- Backend: `142 tests OK`, 7 Docker tests skipped without opt-in.
+- Backend with `TWINRUN_INTEGRATION=1`: `142 tests OK` (none skipped).
+- Web: 10/10 unit tests, ESLint, production build, 5/5 fixture browser tests and
+  the opt-in real-backend browser test all pass.
+- Live M1 with `gemini-3.5-flash`: 8/8 records, all six functions reached,
+  trust `PARTIAL` (mutation survivors honestly block `TESTED`).
+- Earlier `samples/fee.cbl` live run: 1/1 parity, `TESTED`.
+- Docker image `twinrun-runtime:local` built and used by the suite.
 
-- Stage 1: expand the tiny fee example into the planned file-based batch sample with input corpus and copybooks; document reproducible setup.
-- Stage 2: real subset parser, copybook handling, call graph, data access, hazard coverage and unsupported-construct rejection. The experimental inventory currently does **not** reject unsupported constructs and must not be used as a safety gate.
-- Stage 2: comprehensive runtime and automated GnuCOBOL conformance suite; the decimal primitive is not yet conformance-verified.
-- Stage 3: complete Gemini gateway (jitter, cache/replay, ledger, response handling and live verification), translation orchestration, isolated differential runner, ledger, provenance and reproducible baseline. The comparator currently handles newline-delimited records only, not field layouts. Translation validation is not a sandbox and does not detect every unsafe numeric operation.
-- Later: real-world sample, mutation testing, review UI integration and evaluation.
+## Evaluation
 
-## Credentials
+`make eval` runs B0, TwinRun and TwinRun-without-repair across five seeds on M1
+and M2. Results are retained in `eval/results/` (`runs.json`, `runs.csv`,
+`summary.json`, `README.md`); per-run directories are ignored by git.
 
-Gemini API key and available model ID must be supplied locally later. Never commit the key.
+<!-- EVAL_RESULTS -->
 
-## Verification
+B1 practitioner timing is **not** fabricated. Five seeds are not five independent
+model samples; identical requests intentionally reuse the response cache.
 
-- `python3 -m unittest discover -s tests -v`: twelve tests passed.
-- `docker build -f Dockerfile.gnucobol -t twinrun-gnucobol .`: succeeded.
-- `docker run --rm --network none --mount type=bind,src="$PWD/samples",dst=/samples,readonly --entrypoint sh twinrun-gnucobol -c 'cobc -x -o /tmp/fee /samples/fee.cbl && /tmp/fee'`: printed `0.13`.
+## Known limitations
+
+- The supported COBOL subset is bounded; see `docs/cobol_rt_limits.md`. No
+  signed DISPLAY overpunch, group-table codecs, general editing, BINARY usage,
+  or full dialect sign/rounding modes.
+- Parity is on the frozen corpus only; it is not equivalence and not a causal
+  per-line result. Records are attributed at module level.
+- The sandbox is local Docker; the API binds loopback and is not a multi-tenant
+  service.
+- CardDemo `CBCUS01C` exercises external-file semantics that require an adapter
+  plan (see `docs/pilot.md`); it is not claimed as full real-world coverage.
+- `gemini-3.5-flash-lite` produced repeated translation defects on M1; the
+  verified run uses `gemini-3.5-flash`. Model choice is configuration and is
+  recorded in each run.

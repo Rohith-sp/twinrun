@@ -1,0 +1,10 @@
+{
+  "name": "m1_interest",
+  "source": "program.cbl",
+  "copybooks": "copybooks",
+  "inputs": "inputs",
+  "license": "MIT",
+  "source_url": "self-written:samples/m1_interest/program.cbl",
+  "commit": null,
+  "public_source": true
+}

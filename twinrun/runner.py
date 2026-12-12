@@ -10,31 +10,38 @@ from twinrun.diff import compare_records
 
 # The wrapper runs inside the container. No host interpreter executes generated code.
 WRAPPER = r"""
-import json, os, pathlib, resource, shutil, subprocess, sys
-root = pathlib.Path('/work')
+import hashlib, json, os, pathlib, resource, shutil, subprocess, sys
+root = pathlib.Path('/work/job')
 shutil.copytree('/src', root, dirs_exist_ok=True)
 os.chdir(root)
-before = {str(p.relative_to(root)) for p in root.rglob('*') if p.is_file()}
+before = {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).digest() for p in root.rglob('*') if p.is_file()}
 resource.setrlimit(resource.RLIMIT_FSIZE, (4*1024*1024, 4*1024*1024))
-with open('/work/.stdout','wb') as out, open('/work/.stderr','wb') as err:
+with open('/work/.twinrun-stdout','wb') as out, open('/work/.twinrun-stderr','wb') as err:
     try:
         p = subprocess.run(sys.argv[1:], stdout=out, stderr=err, timeout=25)
         status, code = ('ok' if p.returncode == 0 else 'crash'), p.returncode
     except subprocess.TimeoutExpired:
         status, code = 'timeout', None
 coverage = {}
-if pathlib.Path('.coverage').exists():
-    subprocess.run(['python','-m','coverage','json','-o','.coverage.json'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if pathlib.Path('.coverage.json').exists():
-        coverage = json.loads(pathlib.Path('.coverage.json').read_text())
+if pathlib.Path('/work/.coverage').exists():
+    subprocess.run(['python','-m','coverage','json','--data-file=/work/.coverage','-o','/work/.coverage.json'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if pathlib.Path('/work/.coverage.json').exists():
+        coverage = json.loads(pathlib.Path('/work/.coverage.json').read_text())
 files = {}
+if any(pathlib.Path(name).stat().st_size > 1048576 for name in ('/work/.twinrun-stdout','/work/.twinrun-stderr')):
+    status = 'output_limit'
 for p in root.rglob('*'):
     name = str(p.relative_to(root))
-    if p.is_file() and not p.is_symlink() and name not in before and not name.startswith('.') and not name.startswith('__pycache__') and name != 'oracle':
+    if p.is_file() and not p.is_symlink():
+        if name in before and hashlib.sha256(p.read_bytes()).digest() == before[name]:
+            continue
         if p.stat().st_size <= 1024*1024:
             files[name] = p.read_bytes().decode('latin1')
-print(json.dumps({'status':status,'exit_code':code,'stdout':pathlib.Path('.stdout').read_bytes()[:1048576].decode('latin1'),
-                 'stderr':pathlib.Path('.stderr').read_bytes()[:1048576].decode('latin1'),'files':files,'coverage':coverage}))
+        else:
+            status = 'output_limit'
+deleted = sorted(name for name in before if not (root / name).exists())
+print(json.dumps({'status':status,'exit_code':code,'deleted_files':deleted,'stdout':pathlib.Path('/work/.twinrun-stdout').read_bytes()[:1048576].decode('latin1'),
+                 'stderr':pathlib.Path('/work/.twinrun-stderr').read_bytes()[:1048576].decode('latin1'),'files':files,'coverage':coverage}))
 """
 
 
@@ -82,6 +89,8 @@ def compare_execution(oracle: dict, python: dict) -> dict:
             outputs[name]["missing"] = "oracle" if left is None else "python"
     parity = (oracle["status"] == python["status"] == "ok"
               and oracle["exit_code"] == python["exit_code"] == 0
+              and oracle["stdout"] == python["stdout"] and oracle["files"] == python["files"]
+              and oracle.get("deleted_files", []) == python.get("deleted_files", [])
               and all(not item["differences"] and not item.get("missing") for item in outputs.values()))
     return {"parity": parity, "outputs": outputs,
             "matched": sum(item["matched"] for item in outputs.values()),

@@ -1,0 +1,18 @@
+{
+  "source": "program.cbl",
+  "coordinate_system": "1-based inclusive, unexpanded source",
+  "hazards": [
+    {"id":"m1-packed-balance","class":"PACKED","line_start":24,"line_end":26,"paragraph":"WORKING-STORAGE","reason":"Signed packed decimal balance, interest and receiving balance."},
+    {"id":"m1-name-truncation","class":"TRUNC","line_start":61,"line_end":61,"paragraph":"CALCULATE-STATEMENT","reason":"Twelve-character customer label moves into eight characters."},
+    {"id":"m1-input-sign","class":"SIGN","line_start":64,"line_end":66,"paragraph":"CALCULATE-STATEMENT","reason":"Separate input minus sign negates the packed balance."},
+    {"id":"m1-interest-rounding","class":"ROUNDED","line_start":68,"line_end":71,"paragraph":"CALCULATE-STATEMENT","reason":"0.125 and -0.125 ties must round away from zero."},
+    {"id":"m1-interest-overflow","class":"SIZE_ERROR","line_start":68,"line_end":71,"paragraph":"CALCULATE-STATEMENT","reason":"Interest exceeds 999.99; preserve zero receiver and flag O."},
+    {"id":"m1-balance-overflow","class":"SIZE_ERROR","line_start":73,"line_end":75,"paragraph":"CALCULATE-STATEMENT","reason":"Interest plus balance exceeds 99999.99; preserve balance and flag B."},
+    {"id":"m1-sign-drop","class":"SIGN","line_start":76,"line_end":76,"paragraph":"CALCULATE-STATEMENT","reason":"Signed-to-unsigned MOVE retains magnitude, not negative sign."},
+    {"id":"m1-date-increment","class":"DATE","line_start":84,"line_end":87,"paragraph":"ADVANCE-LEGACY-DATE","reason":"Numeric date increment is intentionally not calendar arithmetic; numeric date bounds override status."},
+    {"id":"m1-input-open-status","class":"FILE_STATUS","line_start":40,"line_end":44,"paragraph":"OPEN-FILES","reason":"Missing input must stop nonzero."},
+    {"id":"m1-output-open-status","class":"FILE_STATUS","line_start":45,"line_end":49,"paragraph":"OPEN-FILES","reason":"Output open failure must stop nonzero."},
+    {"id":"m1-read-status","class":"FILE_STATUS","line_start":51,"line_end":57,"paragraph":"READ-ACCOUNT","reason":"EOF stops loop; other read errors must not process stale data."},
+    {"id":"m1-write-status","class":"FILE_STATUS","line_start":89,"line_end":93,"paragraph":"WRITE-STATEMENT","reason":"Write failure must stop nonzero."}
+  ]
+}

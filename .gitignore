@@ -9,3 +9,5 @@ out/
 .cache/
 *.egg-info/
 .superpowers/
+
+eval/results/

@@ -1,0 +1,12 @@
+{
+  "description": "Original CBCUS01C displays each input record twice; no model involved.",
+  "stdout_lines": [
+    "START OF EXECUTION OF PROGRAM CBCUS01C",
+    {"input_record": 0},
+    {"input_record": 0},
+    {"input_record": 1},
+    {"input_record": 1},
+    "END OF EXECUTION OF PROGRAM CBCUS01C"
+  ],
+  "files": {}
+}
