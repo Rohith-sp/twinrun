@@ -65,5 +65,54 @@ class GnuCobolConformance(unittest.TestCase):
         self.assertEqual(result["stdout"].strip(), "002")
 
 
+READ_INTO = """       IDENTIFICATION DIVISION.
+       PROGRAM-ID. RDINTO.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT IN-FILE ASSIGN TO 'input.dat'
+               ORGANIZATION IS SEQUENTIAL
+               FILE STATUS IS IN-STATUS.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  IN-FILE.
+       01  IN-REC PIC X(4).
+       WORKING-STORAGE SECTION.
+       01  IN-STATUS PIC XX.
+       01  WS-COPY PIC X(4).
+       PROCEDURE DIVISION.
+           OPEN INPUT IN-FILE
+           READ IN-FILE INTO WS-COPY
+           DISPLAY WS-COPY
+           READ IN-FILE INTO WS-COPY
+           DISPLAY IN-STATUS
+           CLOSE IN-FILE
+           STOP RUN.
+"""
+
+
+class ReadIntoTests(unittest.TestCase):
+    def test_read_into_accepted_and_target_written(self):
+        report = analyze(READ_INTO)
+        self.assertEqual(report["unsupported"], [])
+        node = next(n for n in report["paragraphs"] if n["name"] == "__MAIN__")
+        self.assertIn("WS-COPY", node["writes"])
+        self.assertIn("IN-REC", node["writes"])
+
+    @unittest.skipUnless(os.environ.get("TWINRUN_INTEGRATION") == "1", "Docker runtime required")
+    def test_read_into_matches_gnucobol(self):
+        from tests.test_conformance import COMPILE_RUN
+        from twinrun.runner import Sandbox
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            work.chmod(0o755)
+            (work / "copybooks").mkdir()
+            (work / "program.cbl").write_text(READ_INTO)
+            (work / "input.dat").write_bytes(b"ABCD")
+            result = Sandbox().run(work, ["python", "-c", COMPILE_RUN])
+        self.assertEqual(result["status"], "ok", result)
+        self.assertEqual(result["stdout"].split(), ["ABCD", "10"])
+
+
 if __name__ == "__main__":
     unittest.main()

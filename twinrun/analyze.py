@@ -582,16 +582,19 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
                     reject(line, "READ RECORD ASSOCIATION", name,
                            "Record write set requires a resolved SELECT/FD association.")
                 else:
-                    writes.add(file["record"])
-                    def record_fields(nodes):
+                    def subtree(nodes, target):
                         for node in nodes:
-                            if node["name"] == file["record"]:
+                            if node["name"] == target:
                                 return descendants([node])
-                            found = record_fields(node.get("children", []))
+                            found = subtree(node.get("children", []), target)
                             if found:
                                 return found
                         return set()
-                    writes |= record_fields(report["data_tree"])
+                    writes |= {file["record"]} | subtree(report["data_tree"], file["record"])
+                    # READ ... INTO moves the record to the target only on a successful read.
+                    into = re.search(rf"\bINTO\s+({_NAME})", masked)
+                    if into and into[1] in data_names:
+                        writes |= {into[1]} | subtree(report["data_tree"], into[1])
                 reads = set()
             if verb in {"READ", "WRITE", "OPEN", "CLOSE"}:
                 for file in report["files"]:
@@ -702,7 +705,7 @@ def _validate_statement(body, verb, names, line, paragraph, reject):
         "PERFORM": rf"PERFORM\s+(?:(?:{identifier}|{_PARA})(?:\s+(?:{atom}\s+TIMES|UNTIL\s+{condition}))?|{atom}\s+TIMES|UNTIL\s+{condition}|VARYING\s+{identifier}\s+FROM\s+{atom}\s+BY\s+{atom}\s+UNTIL\s+{condition})",
         "DISPLAY": rf"DISPLAY\s+{atom}(?:\s+{atom})*",
         "INITIALIZE": rf"INITIALIZE\s+{identifier}(?:\s+{identifier})*",
-        "READ": rf"READ\s+{identifier}(?:\s+(?:NOT\s+)?AT END)?",
+        "READ": rf"READ\s+{identifier}(?:\s+INTO\s+{identifier})?(?:\s+(?:NOT\s+)?AT END)?",
         "WRITE": rf"WRITE\s+{identifier}(?:\s+FROM\s+{identifier})?",
         "OPEN": rf"OPEN(?:\s+(?:INPUT|OUTPUT|EXTEND)\s+{identifier}(?:\s+{identifier})*)+",
         "CLOSE": rf"CLOSE\s+{identifier}(?:\s+{identifier})*",
