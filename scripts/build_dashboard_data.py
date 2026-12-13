@@ -17,7 +17,7 @@ from twinrun.bundle import run_bundle  # noqa: E402
 OUT = ROOT / "web/public/demo"
 MODULES = {
     "m1_interest": {"title": "M1 · Interest batch", "summary": "Self-written batch with twelve planted hazards: packed decimals, truncation, separate signs, rounding, size errors, legacy dates."},
-    "m2_carddemo": {"title": "M2 · AWS CardDemo CBCUS01C", "summary": "Real customer-file reader from AWS CardDemo, pinned commit. Uses BINARY, declaratives and group REDEFINES."},
+    "m2_carddemo": {"title": "M2 · AWS CardDemo CBCUS01C", "summary": "Real customer-file reader from AWS CardDemo, pinned commit. Uses BINARY and group REDEFINES. Recorded model runs predate analyzer support for these and fail closed; the offline reference candidate reaches parity on tested inputs."},
 }
 CONFIGS = {
     "B0": "One-shot translation by the model, judged by the harness. No repair.",

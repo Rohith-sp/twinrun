@@ -10,6 +10,7 @@ __all__ = [
     "Pic", "parse_pic", "assign_decimal", "compute", "move", "add", "subtract",
     "multiply", "divide", "encode_packed", "decode_packed", "RecordCodec", "SequentialFile",
     "string", "unstring", "StringResult", "UnstringResult", "API_REFERENCE", "display", "compare", "is_numeric", "NUMERIC_API_NOTE", "splice", "REFMOD_API_NOTE",
+    "BINARY_API_NOTE", "binary_peek", "binary_poke",
 ]
 
 MAX_NUMERIC_DIGITS = 4096
@@ -97,8 +98,9 @@ def parse_pic(picture: str, usage: str = "DISPLAY") -> Pic:
     """Parse unedited 9/S9/V, X and A pictures; reject dialect-dependent forms."""
     picture = picture.upper().strip()
     usage = usage.upper().strip()
-    usage = {"PACKED-DECIMAL": "COMP-3", "COMPUTATIONAL-3": "COMP-3"}.get(usage, usage)
-    if usage not in {"DISPLAY", "COMP-3"}:
+    usage = {"PACKED-DECIMAL": "COMP-3", "COMPUTATIONAL-3": "COMP-3",
+             "COMP": "BINARY", "COMPUTATIONAL": "BINARY"}.get(usage, usage)
+    if usage not in {"DISPLAY", "COMP-3", "BINARY"}:
         raise ValueError(f"unsupported usage: {usage}")
     expanded = ""
     pos = 0
@@ -125,8 +127,13 @@ def parse_pic(picture: str, usage: str = "DISPLAY") -> Pic:
         raise ValueError(f"unsupported PIC: {picture}")
     digits = expanded.count("9")
     scale = len(expanded.split("V")[1]) if "V" in expanded else 0
-    return Pic(picture, usage, "numeric", digits, scale, expanded.startswith("S"),
-               (digits + 2) // 2 if usage == "COMP-3" else digits)
+    if usage == "BINARY":
+        if digits > 18:
+            raise ValueError("BINARY supports at most 18 digits")
+        length = 1 if digits <= 2 else 2 if digits <= 4 else 4 if digits <= 9 else 8
+    else:
+        length = (digits + 2) // 2 if usage == "COMP-3" else digits
+    return Pic(picture, usage, "numeric", digits, scale, expanded.startswith("S"), length)
 
 
 def _pic(value: Pic | str) -> Pic:
@@ -219,6 +226,44 @@ def splice(text, start: int, size: int, value) -> str:
     if start < 1 or size < 1 or start + size - 1 > len(text):
         raise ValueError("reference modification outside field")
     return text[:start - 1] + value[:size].ljust(size) + text[start - 1 + size:]
+
+
+BINARY_API_NOTE = """Byte overlay of an unsigned BINARY item (a group REDEFINES whose members are PIC X):
+binary_peek(value, picture, offset, size) -> str   text of `size` bytes at 0-based `offset` of the
+  big-endian storage of `value`. Use it to READ a member of the overlay group.
+binary_poke(value, picture, offset, text) -> Decimal   new binary value after writing `text` (exactly
+  the member's size, already MOVE-padded) at `offset`. Use it to WRITE a member; assign the result
+  back to the binary item. The result is the raw stored value and is not truncated to the PIC digits.
+MOVE of a number to the BINARY item truncates to its PIC digits like any numeric field.
+Never re-implement byte packing yourself."""
+
+
+def _binary_field(picture, value) -> tuple[Pic, int]:
+    field = picture if isinstance(picture, Pic) else parse_pic(picture, "BINARY")
+    if field.usage != "BINARY" or field.category != "numeric" or field.signed or field.scale:
+        raise ValueError("byte overlay requires an unsigned integer BINARY picture")
+    number = _decimal(value)
+    if number != number.to_integral_value() or number < 0:
+        raise ValueError("binary value must be a non-negative integer")
+    return field, int(number) % (1 << (8 * field.length))
+
+
+def binary_peek(value, picture, offset: int, size: int) -> str:
+    field, number = _binary_field(picture, value)
+    if offset < 0 or size < 1 or offset + size > field.length:
+        raise ValueError("overlay member outside the binary item")
+    data = number.to_bytes(field.length, "big")
+    return data[offset:offset + size].decode("latin1")
+
+
+def binary_poke(value, picture, offset: int, text) -> Decimal:
+    field, number = _binary_field(picture, value)
+    data = bytearray(number.to_bytes(field.length, "big"))
+    raw = str(text).encode("latin1", errors="strict")
+    if offset < 0 or not raw or offset + len(raw) > field.length:
+        raise ValueError("overlay member outside the binary item")
+    data[offset:offset + len(raw)] = raw
+    return Decimal(int.from_bytes(data, "big"))
 
 
 def divide(left, right, target: Pic | str | None = None, *, rounded=False) -> Decimal:
@@ -338,6 +383,8 @@ class RecordCodec:
             if definition.get("pic") is None:
                 continue
             field = parse_pic(definition["pic"], definition.get("usage", "DISPLAY"))
+            if field.usage == "BINARY":
+                raise ValueError(f"BINARY is not supported in file records: {definition['name']}")
             name = definition["name"]
             offset = definition.get("offset")
             occurs = definition.get("occurs", 1)

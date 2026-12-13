@@ -241,3 +241,124 @@ class ReferenceModificationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+OVERLAY_DATA = """       01  B4 PIC 9(4) BINARY.
+       01  A4 REDEFINES B4.
+           05  L PIC X.
+           05  R PIC X.
+       01  O3 PIC 999 VALUE 0.
+"""
+OVERLAY_BODY = """       MAIN-PARA.
+           MOVE 0 TO B4
+           MOVE 'A' TO R
+           MOVE B4 TO O3
+           DISPLAY O3
+           STOP RUN.
+"""
+
+
+class BinaryUsageTests(unittest.TestCase):
+    def test_binary_and_comp_are_accepted_with_gnucobol_sizes(self):
+        from twinrun.runtime import parse_pic
+        sizes = {("9", "BINARY"): 1, ("99", "COMP"): 1, ("9(4)", "BINARY"): 2, ("S9(9)", "COMP"): 4,
+                 ("9(5)", "BINARY"): 4, ("9(10)", "BINARY"): 8}
+        for (picture, usage), size in sizes.items():
+            self.assertEqual(parse_pic(picture, usage).length, size, (picture, usage))
+        with self.assertRaises(ValueError):
+            parse_pic("9(19)", "BINARY")
+        with self.assertRaises(ValueError):
+            parse_pic("X(2)", "BINARY")
+
+    def test_comp5_and_comp1_stay_rejected(self):
+        for usage in ("COMP-5", "COMP-1"):
+            data = f"       01  N PIC 9(4) {usage}.\n"
+            report = analyze(program("       MAIN-PARA.\n           STOP RUN.\n", data=data))
+            self.assertTrue(report["unsupported"], usage)
+
+    def test_binary_inside_a_file_record_is_rejected(self):
+        source = READ_INTO.replace("01  IN-REC PIC X(4).", "01  IN-REC PIC 9(4) BINARY.")
+        self.assertIn("BINARY", {u["construct"] for u in analyze(source)["unsupported"]})
+
+
+class GroupOverlayTests(unittest.TestCase):
+    def test_pic_x_members_over_unsigned_binary_are_accepted(self):
+        report = analyze(program(OVERLAY_BODY, data=OVERLAY_DATA))
+        self.assertEqual(report["unsupported"], [])
+        base = next(d for d in report["data"] if d["name"] == "B4")
+        self.assertTrue(base["overlay_bytes"])
+
+    def test_wrong_span_is_rejected(self):
+        data = OVERLAY_DATA.replace("05  R PIC X.", "05  R PIC XX.")
+        report = analyze(program(OVERLAY_BODY, data=data))
+        self.assertIn("GROUP REDEFINES", {u["construct"] for u in report["unsupported"]})
+
+    def test_signed_binary_base_is_rejected(self):
+        data = OVERLAY_DATA.replace("PIC 9(4) BINARY", "PIC S9(4) BINARY")
+        report = analyze(program(OVERLAY_BODY, data=data))
+        self.assertIn("GROUP REDEFINES", {u["construct"] for u in report["unsupported"]})
+
+    def test_numeric_member_or_display_base_is_rejected(self):
+        for data in (OVERLAY_DATA.replace("05  R PIC X.", "05  R PIC 9."),
+                     OVERLAY_DATA.replace("PIC 9(4) BINARY", "PIC X(2)")):
+            report = analyze(program(OVERLAY_BODY, data=data))
+            self.assertIn("GROUP REDEFINES", {u["construct"] for u in report["unsupported"]}, data)
+
+    def test_referencing_the_overlay_group_itself_is_rejected(self):
+        data = OVERLAY_DATA + "       01  W PIC XX.\n"
+        for statement in ("MOVE 'AB' TO A4", "MOVE A4 TO W", "DISPLAY A4"):
+            body = f"       MAIN-PARA.\n           {statement}\n           STOP RUN.\n"
+            report = analyze(program(body, data=data))
+            self.assertIn("GROUP OVERLAY REFERENCE", {u["construct"] for u in report["unsupported"]}, statement)
+
+    def test_overlay_note_only_when_used(self):
+        from twinrun.engine import runtime_reference
+        self.assertIn("binary_poke", runtime_reference(analyze(program(OVERLAY_BODY, data=OVERLAY_DATA))))
+        plain = program("       MAIN-PARA.\n           STOP RUN.\n", data="       01  N PIC 9(4) BINARY.\n")
+        self.assertNotIn("binary_poke", runtime_reference(analyze(plain)))
+
+
+class BinaryOverlayHelperTests(unittest.TestCase):
+    def test_helpers_match_gnucobol_probe(self):
+        from decimal import Decimal
+        from twinrun.runtime import binary_peek, binary_poke
+        # GnuCOBOL 3.1.2: MOVE 0 TO B4, member write, MOVE B4 TO PIC 999.
+        self.assertEqual(binary_poke(0, "9(4)", 1, "5") % 1000, 53)
+        self.assertEqual(binary_poke(0, "9(4)", 1, "A") % 1000, 65)
+        self.assertEqual(binary_poke(0, "9(4)", 0, "A") % 1000, 640)
+        self.assertEqual(binary_poke(0, "9(4)", 0, "A"), Decimal(16640))
+        value = binary_poke(binary_poke(0, "9(4)", 0, "a"), "9(4)", 1, "b")
+        self.assertEqual(value, Decimal(24930))
+        self.assertEqual((binary_peek(value, "9(4)", 0, 1), binary_peek(value, "9(4)", 1, 1)), ("a", "b"))
+        self.assertEqual(binary_peek(123, "9(4)", 1, 1), "{")
+
+    def test_helpers_reject_unsafe_use(self):
+        from twinrun.runtime import binary_peek, binary_poke
+        for call in (lambda: binary_poke(0, "S9(4)", 0, "A"), lambda: binary_poke(0, "9(4)", 2, "A"),
+                     lambda: binary_peek(0, "X(2)", 0, 1), lambda: binary_peek(-1, "9(4)", 0, 1)):
+            with self.assertRaises(ValueError):
+                call()
+
+
+@unittest.skipUnless(os.environ.get("TWINRUN_INTEGRATION") == "1", "needs Docker runtime image")
+class BinaryGnuCobolConformance(unittest.TestCase):
+    def test_overlay_sequence_matches_helpers(self):
+        from tests.test_conformance import COMPILE_RUN
+        from twinrun.runner import Sandbox
+        from twinrun.runtime import binary_poke
+        body = ("       MAIN-PARA.\n           MOVE 0 TO B4\n           MOVE '5' TO R\n           MOVE B4 TO O3\n"
+                "           DISPLAY O3\n           MOVE 0 TO B4\n           MOVE 'A' TO L\n           MOVE B4 TO O3\n"
+                "           DISPLAY O3\n           MOVE 12345 TO B4\n           DISPLAY B4\n           STOP RUN.\n")
+        source = program(body, data=OVERLAY_DATA)
+        self.assertEqual(analyze(source)["unsupported"], [])
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            work.chmod(0o755)
+            (work / "copybooks").mkdir()
+            (work / "program.cbl").write_text(source)
+            result = Sandbox().run(work, ["python", "-c", COMPILE_RUN])
+        self.assertEqual(result["status"], "ok", result)
+        got = result["stdout"].split()
+        expected = [f"{int(binary_poke(0, '9(4)', 1, '5')) % 1000:03d}",
+                    f"{int(binary_poke(0, '9(4)', 0, 'A')) % 1000:03d}", "2345"]
+        self.assertEqual(got, expected)

@@ -20,6 +20,7 @@ const HAZARDS = [
   ["ROUNDED", "Banker's rounding or float error instead of COBOL's round half up"],
   ["TRUNC", "Python keeps digits that COBOL truncates"],
   ["PACKED", "COMP-3 encoding and sign nibble errors"],
+  ["BINARY", "Binary fields that truncate to their PIC digits, not to the machine word"],
   ["SIGN", "Sign dropped or flipped on moves"],
   ["DATE", "Two-digit years and calendar handling"],
   ["FILE_STATUS", "Different behaviour on error paths"],

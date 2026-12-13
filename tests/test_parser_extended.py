@@ -90,10 +90,10 @@ class ParserExtendedTests(unittest.TestCase):
         self.assertEqual(report["calls"], [])
         self.assertEqual(report["fallthrough"][0]["to"], "NEXT-PARA")
 
-    def test_continuation_and_binary_layout_are_not_claimed_supported(self):
-        report = analyze(program("       01 BINARY-N PIC 9(4) COMP.\n",
+    def test_continuation_and_native_binary_are_not_claimed_supported(self):
+        report = analyze(program("       01 BINARY-N PIC 9(4) COMP-5.\n",
                                  "           DISPLAY 'ABC'\n      -    'DEF'.\n           STOP RUN."))
-        self.assertTrue({"COMP", "CONTINUATION"} <= {u["construct"] for u in report["unsupported"]})
+        self.assertTrue({"COMP-5", "CONTINUATION"} <= {u["construct"] for u in report["unsupported"]})
 
     def test_known_verb_with_unknown_operands_does_not_pass_as_supported(self):
         report = analyze(program("       01 N PIC 9.\n",

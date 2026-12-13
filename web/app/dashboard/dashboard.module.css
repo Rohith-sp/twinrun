@@ -69,7 +69,7 @@
 .headerButton.primary:hover { background: #083da8; }
 .mobileSteps { display: none; }
 
-.body { display: grid; grid-template-columns: 272px minmax(0, 1fr); flex: 1; min-height: 0; }
+.body { background: linear-gradient(rgba(26,107,255,.05) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, rgba(26,107,255,.05) 1px, transparent 1px) 0 0 / 40px 40px, var(--paper-2); display: grid; grid-template-columns: 272px minmax(0, 1fr); flex: 1; min-height: 0; }
 .rail { overflow-y: auto; overscroll-behavior: contain; background: var(--paper-2); color: var(--ink); padding: 20px 0 24px; border-right: 1px solid var(--rule); }
 .railGroup { padding: 0 12px; }
 .railGroup + .railGroup { margin-top: 18px; }
@@ -113,6 +113,7 @@
 .jobKey { font: 600 12px var(--ui); color: var(--ink-3); }
 .jobVal { font: 500 13px/1.5 var(--ui); overflow-wrap: anywhere; font-variant-ligatures: none; margin-top: 4px; }
 .jobVerdict { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; background: var(--paper-2); }
+.verdictMascots { display: inline-flex; gap: 4px; align-items: center; flex: none; }
 .jobVerdict p { margin: 0; font-size: 15px; }
 
 .section { margin-top: 28px; }

@@ -99,7 +99,7 @@ Summaries are in `eval/live/` (M1) and `eval/live-m2/` (M2).
 | M1 | TwinRun | 2/3 | 296 / 296 | 1 run failed closed: translation rejected by the cobol_rt arithmetic gate after retries; ~30–37k tokens per run vs ~8k for B0 + B1 |
 | M2 | B0 one-shot | 2/2 completed | 280 / 280 | 1 run lost to Google HTTP 503 |
 | M2 | B1 | 3/3 | 280 / 280 | no repair needed |
-| M2 | TwinRun | 0/3 | — | fails closed: BINARY, declaratives, group REDEFINES outside the `cobol_rt` subset |
+| M2 | TwinRun | 0/3 | — | recorded runs fail closed (predate analyzer); analyzer now accepts BINARY + byte-overlay group REDEFINES, offline reference parity 260/260 on tested inputs; live re-run pending |
 
 What it shows:
 - One-shot translation is silently wrong on M1 every time. The generated corpus

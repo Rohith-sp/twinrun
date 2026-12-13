@@ -9,6 +9,8 @@ import { StepView } from "./StepViews";
 import { Compare } from "./Compare";
 import { Live } from "./Live";
 import { RCBadge, Skeleton, cx, shortHash } from "./ui";
+import Mascot from "@/components/Mascot";
+import { runMoods } from "@/lib/moods";
 
 type View = { kind: "step"; id: StepId } | { kind: "compare" } | { kind: "live" } | { kind: "legend" };
 const CONFIG_NAME: Record<string, string> = { B0: "B0 one-shot", B1: "B1 one-shot + repair", twinrun: "TwinRun", "twinrun-no-repair": "TwinRun, no repair" };
@@ -217,6 +219,7 @@ function JobCard({ bundle, runKey, rc }: { bundle: Bundle; runKey: string; rc: R
       ? `Failed closed at ANALYZE: ${unsupported.length} constructs outside the supported subset (${constructs.slice(0, 4).join(", ")}${constructs.length > 4 ? ", …" : ""}). Nothing was translated.`
       : `Job ended at ${bundle.stage.toUpperCase()}: ${bundle.error ?? "failed"}`
     : res ? `${res.matched}/${res.total} output records identical${res.splits?.holdout ? `, held out ${res.splits.holdout.matched}/${res.splits.holdout.total}` : ""}. ${res.claim}` : `Status ${bundle.status}, at ${bundle.stage}.`;
+  const moods = runMoods({ hasSource: true, started: bundle.status === "running" || bundle.status === "queued", status: bundle.status, error: bundle.error ?? undefined, matched: res?.matched, total: res?.total });
   return (
     <section className={s.jobCard} aria-label="Job card">
       {([
@@ -226,7 +229,7 @@ function JobCard({ bundle, runKey, rc }: { bundle: Bundle; runKey: string; rc: R
         ["corpus sha256", shortHash(bundle.provenance.corpus_sha256)],
         ["COBOL coverage", res?.cobol_coverage ? `${res.cobol_coverage.covered}/${res.cobol_coverage.total} statements` : "—"],
       ] as [string, string][]).map(([k, v]) => <div key={k} className={s.jobCell}><div className={s.jobKey}>{k}</div><div className={s.jobVal} title={v}>{v}</div></div>)}
-      <div className={s.jobVerdict}><RCBadge rc={rc} word /><p>{verdict.length > 260 ? verdict.slice(0, 258) + "…" : verdict}</p></div>
+      <div className={s.jobVerdict}><span className={s.verdictMascots}><Mascot character="cob" mood={moods.cob} size={56} decorative />{moods.pie && <Mascot character="pie" mood={moods.pie} size={56} decorative />}</span><RCBadge rc={rc} word /><p>{verdict.length > 260 ? verdict.slice(0, 258) + "…" : verdict}</p></div>
     </section>
   );
 }

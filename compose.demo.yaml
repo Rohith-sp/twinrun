@@ -11,6 +11,8 @@ services:
     environment:
       TWINRUN_OUTPUT: /app/out
       TMPDIR: /var/tmp/twinrun
+      # Replay-cache keys depend on analysis ordering; pin the hash seed.
+      PYTHONHASHSEED: "0"
       TWINRUN_REVIEW_TOKEN: ${DEMO_REVIEW_TOKEN:?Run bash scripts/deploy.sh first}
     volumes:
       - ./out:/app/out

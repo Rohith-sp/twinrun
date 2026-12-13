@@ -235,7 +235,8 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
         pic_match = re.search(r"\bPIC(?:TURE)?(?:\s+IS)?\s+([A-Z0-9()+.]+)", clauses)
         usage_match = re.search(r"\b(COMP(?:UTATIONAL)?(?:-[135])?|PACKED-DECIMAL|BINARY|DISPLAY)\b", clauses)
         usage = usage_match[1] if usage_match else "DISPLAY"
-        usage = {"COMPUTATIONAL-3": "COMP-3", "PACKED-DECIMAL": "COMP-3"}.get(usage, usage)
+        usage = {"COMPUTATIONAL-3": "COMP-3", "PACKED-DECIMAL": "COMP-3",
+                 "COMP": "BINARY", "COMPUTATIONAL": "BINARY"}.get(usage, usage)
         occurs_match = re.search(r"\bOCCURS\s+(\d+)(?:\s+TIMES)?", clauses)
         occurs = int(occurs_match[1]) if occurs_match else 1
         item = {"name": name, "line": line, "level": level, "pic": pic_match[1] if pic_match else None,
@@ -254,9 +255,6 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
         if "REDEFINES" in clauses:
             hazard("REDEFINES", line, None, "Aliased storage requires shared bytes, not independent Python values.")
             item["redefines"] = re.search(rf"\bREDEFINES\s+({_NAME})", clauses)[1]
-            if not pic_match:
-                reject(line, "GROUP REDEFINES", reason="Only equal-span elementary overlays are represented.")
-                bad = True
         if "SIGN" in clauses:
             hazard("SIGN", line, None, "Explicit sign representation is dialect-dependent.")
             reject(line, "SIGN CLAUSE")
@@ -287,6 +285,11 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
                     hazard("SIGN", line, None, "Signed field requires sign-preserving assignment.")
                 if usage == "COMP-3":
                     hazard("PACKED", line, None, "Packed decimal digits and sign nibble require a codec.")
+                if usage == "BINARY":
+                    if file_name:
+                        reject(line, "BINARY", reason="BINARY is not supported in file records.")
+                        bad = True
+                    hazard("BINARY", line, None, "Binary storage truncates to the PIC digits; GnuCOBOL default.")
                 if pic.digits == 8 or re.search(r"DATE|YYYY|YYMM|MMDD", name):
                     hazard("DATE", line, None, "Date-like field requires calendar and format checks.")
             except ValueError as exc:
@@ -302,6 +305,8 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
             if clauses and not occurs_match and "REDEFINES" not in clauses:
                 reject(line, "GROUP DESCRIPTION")
                 bad = True
+            if item.get("redefines"):
+                tree_node["redefines"] = item["redefines"]
             if bad:
                 offset = None
                 tree_node["offset"] = None
@@ -331,6 +336,15 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
             return None
         return length
 
+    def byte_overlay(target, node):
+        """Narrow group overlay: PIC X DISPLAY members flat over an unsigned integer BINARY item."""
+        members = node["children"]
+        return bool(target["usage"] == "BINARY" and not target.get("signed") and not target.get("scale")
+                    and node["occurs"] == 1 and members
+                    and all(m["pic"] and m["usage"] == "DISPLAY" and m["occurs"] == 1 and not m["children"]
+                            and not m.get("redefines") and parse_pic(m["pic"], "DISPLAY").category == "X"
+                            for m in members))
+
     def layout(nodes, start=0, dimensions=()):
         position, siblings = start, {}
         for node in nodes:
@@ -339,13 +353,20 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
             base = position
             if alias:
                 target = siblings.get(alias)
-                if (target is None or target["pic"] is None or node["pic"] is None or
+                group = target is not None and node["pic"] is None
+                if (target is None or target["pic"] is None or
+                        (node["pic"] is None and not byte_overlay(target, node)) or
                         target["length"] != length or length is None):
-                    reject(node["line"], "REDEFINES LAYOUT",
-                           reason="Overlay must match an earlier elementary sibling's exact span.")
+                    reject(node["line"], "GROUP REDEFINES" if node["pic"] is None else "REDEFINES LAYOUT",
+                           reason="Overlay must match an earlier elementary sibling's exact span; "
+                                  "a group may only overlay an unsigned BINARY item with PIC X members.")
                     base, length = None, None
                 else:
                     base = target["offset"]
+                    if group:
+                        for definition in report["data"]:
+                            if definition["name"] == alias:
+                                definition["overlay_bytes"] = True
             node["offset"], node["length"] = base, length
             node["dimensions"] = [dict(dimension) for dimension in dimensions]
             if node["children"]:
@@ -365,6 +386,15 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
         return position
 
     layout(report["data_tree"])
+    def overlay_group_names(nodes):
+        names = set()
+        for node in nodes:
+            if node.get("redefines") and node["pic"] is None:
+                names.add(node["name"])
+            names |= overlay_group_names(node.get("children", []))
+        return names
+    # Only the PIC X members of a byte overlay are addressable; the group itself is not.
+    overlay_groups = overlay_group_names(report["data_tree"])
     report["layout_complete"] = all(d["offset"] is not None and d["length"] is not None for d in report["data"])
     definitions = {d["name"]: d for d in report["data"]}
     data_names = set(definitions)
@@ -477,6 +507,9 @@ def analyze(source: str, copybooks: Path | dict | None = None) -> dict:
             identifiers = set(re.findall(rf"(?<![A-Z0-9-]){_PARA}", masked))
             refs = identifiers & all_names
             reads, writes = set(refs), set()
+            if identifiers & overlay_groups:
+                reject(line, "GROUP OVERLAY REFERENCE", name,
+                       reason="Address the PIC X members of a BINARY overlay, not the overlay group.")
             if verb not in _VERBS:
                 reject(line, verb, name)
             elif (identifiers & {"CORRESPONDING", "CORR", "FUNCTION", "OF", "REMAINDER", "MODE"} or

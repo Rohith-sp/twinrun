@@ -29,6 +29,34 @@ all 296. Reproduce without an API key:
 make image && make demo
 ```
 
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph A["1 · PREPARE"]
+    direction LR
+    UI["Reviewer UI<br/>Next.js"] --> API["FastAPI<br/>run ledger"] --> AN["Analyze<br/>paragraphs, layouts,<br/>hazards"] --> TI["Gemini<br/>test inputs"] --> TR["Gemini<br/>translate per<br/>paragraph"] --> VAL["Validator<br/>cobol_rt allowlist"]
+  end
+  subgraph B["2 · VERIFY AND REVIEW"]
+    direction LR
+    SB["Docker sandbox<br/>GnuCOBOL original<br/>vs Python"] --> DF["Diff record<br/>by record<br/>train + held-out"] --> MU["Mutation +<br/>statement<br/>coverage"] --> HR["Human review<br/>accept / edit /<br/>reject"] --> EV["Evidence pack<br/>zip + SHA-256"]
+    DF -->|mismatch| RP["Gemini repair<br/>bounded loop"]
+    RP -->|re-run| SB
+  end
+  A ==> B
+  classDef ai fill:#7a1f2b,stroke:#ff4d5e,color:#fff;
+  classDef det fill:#1f2a44,stroke:#6c8cff,color:#fff;
+  classDef hum fill:#14532d,stroke:#4ade80,color:#fff;
+  class TI,TR,RP ai;
+  class API,AN,VAL,SB,DF,MU det;
+  class UI,HR,EV hum;
+```
+
+Red: Gemini proposes. Blue: deterministic code decides. Green: a human is involved.
+All model calls go through one gateway (bounded retries with backoff, response
+cache and replay, token and cost ledger). Generated code runs only inside the
+no-network, read-only sandbox.
+
 ## How it works
 
 1. **Analyze**: a deterministic parser maps paragraphs, copybook layouts,
@@ -192,8 +220,6 @@ the review fixes (8-record corpus, one cached sample) are superseded; see
 - [PRD.md](PRD.md): requirements and evaluation plan.
 - [status.md](status.md): current verification state and pending work.
 - [decisions.md](decisions.md): architectural rationale.
-- [docs/AUDIT.md](docs/AUDIT.md): plan audit and pitch.
-- [docs/REVIEW-twinrun-completion.md](docs/REVIEW-twinrun-completion.md): review that led to the corpus, coverage and repair fixes.
 - [docs/cobol_rt_limits.md](docs/cobol_rt_limits.md): exact runtime subset.
 - [docs/pilot.md](docs/pilot.md): pilot usage notes.
 
