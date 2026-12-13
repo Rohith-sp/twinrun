@@ -168,14 +168,14 @@ export default function Dashboard() {
           {!index && <Skeleton lines={8} />}
           {index && view.kind === "compare" && (
             <>
-              <div className={s.sectionHead}><h1 className={s.h1}>Compare</h1><span className={s.muted}>{index.modules[module]?.title}</span></div>
+              <div className={s.sectionHead}><h1 className={s.h1}>Compare</h1><span className={cx(s.verdictMascots, s.headMascots)}><Mascot character="cob" mood="thinking" size={56} decorative /><Mascot character="pie" mood="thinking" size={56} decorative /></span><span className={s.muted}>{index.modules[module]?.title}</span></div>
               <p className={s.lede} style={{ marginBottom: 18 }}>The same harness judging different translators, samples and corpora. Failed runs stay in the comparison with their reason.</p>
               <Compare index={index} module={module} live={live} onOpen={openRun} />
             </>
           )}
           {index && view.kind === "live" && (
             <>
-              <div className={s.sectionHead}><h1 className={s.h1}>Run with your key</h1></div>
+              <div className={s.sectionHead}><h1 className={s.h1}>Run with your key</h1><span className={cx(s.verdictMascots, s.headMascots)}><Mascot character="cob" mood="happy" size={56} decorative /><Mascot character="pie" mood="happy" size={56} decorative /></span></div>
               <p className={s.lede} style={{ marginBottom: 18 }}>Pick any provider, paste a key, fetch the models it can use or type one, and run the full job on a module. The result opens in the same step view as the recorded runs.</p>
               <Live index={index} settings={settings} setSettings={setSettings} onBundle={onLive} />
             </>
@@ -299,7 +299,7 @@ function Legend() {
   ];
   return (
     <>
-      <div className={s.sectionHead}><h1 className={s.h1}>Reading the codes</h1></div>
+      <div className={s.sectionHead}><h1 className={s.h1}>Reading the codes</h1><span className={cx(s.verdictMascots, s.headMascots)}><Mascot character="cob" mood="thinking" size={56} decorative /><Mascot character="pie" mood="happy" size={56} decorative /></span></div>
       <p className={s.lede}>Each run is read like a mainframe batch job: every step ends with a condition code, and the job&apos;s code is the worst of its steps.</p>
       <div className={s.tableWrap} style={{ marginTop: 18, maxHeight: "none" }}>
         <table className={s.table}><thead><tr><th>code</th><th>meaning</th></tr></thead>

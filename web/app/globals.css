@@ -1,12 +1,12 @@
 /* TwinRun design system: light mode. Shared by every page. Owner: leader. */
 
 :root {
-  --bg: #f5f8fd;
+  --bg: #fafbfc;
   --surface: #ffffff;
-  --surface-2: #eef3fb;
+  --surface-2: #f3f5f8;
   --ink: #0b1b3a;
   --muted: #5b6b86;
-  --line: #dbe4f3;
+  --line: #e3e7ee;
   --blue: #1a6bff;
   --blue-deep: #0a4fd6;
   --blue-soft: rgba(26, 107, 255, .10);
@@ -18,7 +18,7 @@
   --amber-soft: #fdf3dc;
   --radius: 14px;
   --radius-sm: 8px;
-  --shadow: 0 1px 2px rgba(11,27,58,.06), 0 8px 24px rgba(11,27,58,.06);
+  --shadow: 0 1px 2px rgba(11,27,58,.05), 0 4px 14px rgba(11,27,58,.04);
   --shadow-blue: 0 2px 4px rgba(11,27,58,.10);
   --font: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -29,13 +29,13 @@ html { scroll-behavior: smooth; scroll-padding-top: 80px; }
 body { position: relative; isolation: isolate; font-family: var(--font); color: var(--ink); background-color: var(--bg);
   line-height: 1.5; -webkit-font-smoothing: antialiased; }
 /* Site backdrop: blue glow at the top over a faint grid that fades out downward. */
-body::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 640px; z-index: -1; pointer-events: none;
+body::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 560px; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(900px 420px at 50% -80px, rgba(26,107,255,.16), transparent 70%),
-    linear-gradient(rgba(26,107,255,.07) 1px, transparent 1px) 0 0 / 44px 44px,
-    linear-gradient(90deg, rgba(26,107,255,.07) 1px, transparent 1px) 0 0 / 44px 44px;
-  -webkit-mask-image: linear-gradient(#000 0, #000 220px, transparent 640px);
-  mask-image: linear-gradient(#000 0, #000 220px, transparent 640px); }
+    radial-gradient(760px 340px at 50% -60px, rgba(26,107,255,.10), transparent 70%),
+    linear-gradient(rgba(11,27,58,.045) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, rgba(11,27,58,.045) 1px, transparent 1px) 0 0 / 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 62% 100% at 50% 0, #000 25%, transparent 78%);
+  mask-image: radial-gradient(ellipse 62% 100% at 50% 0, #000 25%, transparent 78%); }
 a { color: inherit; }
 code, pre, .mono { font-family: var(--mono); }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 6px; }

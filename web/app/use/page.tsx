@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Mascot from "@/components/Mascot";
 import s from "../how/how.module.css";
 import u from "./use.module.css";
 
@@ -9,6 +10,7 @@ export default function Use() {
   return (
     <main className={s.page}>
       <header className={s.head}>
+        <div className={s.mascots} aria-hidden="true"><Mascot character="cob" mood="happy" size={120} decorative /><Mascot character="pie" mood="happy" size={120} decorative /></div>
         <p className={s.label}>How to use</p>
         <h1>From a COBOL file to a reviewed translation in four screens.</h1>
         <p className={s.lede}>You do not need a model key to try it. Load the bundled sample and replay a recorded translation, or upload your own public program.</p>

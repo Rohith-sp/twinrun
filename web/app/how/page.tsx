@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Mascot from "@/components/Mascot";
 import s from "./how.module.css";
 
 export const metadata: Metadata = { title: "How TwinRun works" };
@@ -33,6 +34,7 @@ export default function How() {
   return (
     <main className={s.page}>
       <header className={s.head}>
+        <div className={s.mascots} aria-hidden="true"><Mascot character="cob" mood="thinking" size={120} decorative /><Mascot character="pie" mood="proud" size={120} decorative /></div>
         <p className={s.label}>How it works</p>
         <h1>A translation is a proposal. The run is the evidence.</h1>
         <p className={s.lede}>TwinRun never asks a model whether the code is right. It runs the COBOL original and the Python translation on the same inputs, compares every output record, and shows a person the result.</p>

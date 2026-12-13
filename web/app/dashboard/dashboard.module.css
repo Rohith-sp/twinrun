@@ -2,7 +2,7 @@
 
 .root {
   --paper: var(--surface);
-  --paper-2: #f5f8fd;
+  --paper-2: #f6f7fa;
   --bar: #f8fafd;
   --bar-strong: #eaf1ff;
   --ink-2: #3e506c;
@@ -10,7 +10,7 @@
   --rule: var(--line);
   --rule-strong: #c6d3e6;
   --shell: var(--blue-deep);
-  --shell-2: #eef3fb;
+  --shell-2: #f1f3f7;
   --shell-ink: #ffffff;
   --shell-ink-2: var(--muted);
   --shell-line: var(--line);
@@ -73,7 +73,7 @@
 .headerButton.primary:hover { background: #083da8; }
 .mobileSteps { display: none; }
 
-.body { background: linear-gradient(rgba(26,107,255,.05) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, rgba(26,107,255,.05) 1px, transparent 1px) 0 0 / 40px 40px, var(--paper-2); display: grid; grid-template-columns: 272px minmax(0, 1fr); flex: 1; min-height: 0; }
+.body { background: var(--paper-2); display: grid; grid-template-columns: 272px minmax(0, 1fr); flex: 1; min-height: 0; }
 .rail { overflow-y: auto; overscroll-behavior: contain; background: var(--paper-2); color: var(--ink); padding: 20px 0 24px; border-right: 1px solid var(--rule); }
 .railGroup { padding: 0 12px; }
 .railGroup + .railGroup { margin-top: 18px; }
@@ -117,6 +117,7 @@
 .jobKey { font: 600 12px var(--ui); color: var(--ink-3); }
 .jobVal { font: 500 13px/1.5 var(--ui); overflow-wrap: anywhere; font-variant-ligatures: none; margin-top: 4px; }
 .jobVerdict { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; background: var(--paper-2); }
+.headMascots { margin-left: auto; }
 .verdictMascots { display: inline-flex; gap: 4px; align-items: center; flex: none; }
 .jobVerdict p { margin: 0; font-size: 16px; font-weight: 500; }
 

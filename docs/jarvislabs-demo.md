@@ -28,7 +28,7 @@ Builds can take several minutes. Startup waits for backend/frontend health and
 then tests actual sibling-container sandbox execution without a model call.
 If it fails, rerun after fixing the error; output/cache/login aren't deleted.
 
-Open `http://217.18.55.81/dashboard` (replace the address if it changes).
+Open `http://217.18.55.91/dashboard` (replace the address if it changes).
 All frontend and API requests are password-protected. **HTTP does not encrypt
 that password, API responses or uploaded source.** Use public/synthetic data
 only and never enter provider credentials in the dashboard over HTTP.
