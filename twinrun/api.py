@@ -110,7 +110,10 @@ def create_app(output_root=None):
     @app.middleware("http")
     async def limit_body(request, call_next):
         # Reject oversized bodies before they are buffered and parsed.
-        if int(request.headers.get("content-length") or 0) > 8_000_000:
+        length = request.headers.get("content-length") or "0"
+        if not length.isdigit():
+            return Response('{"detail":"invalid Content-Length"}', status_code=400, media_type="application/json")
+        if int(length) > 8_000_000:
             return Response('{"detail":"request body exceeds 8 MB"}', status_code=413, media_type="application/json")
         return await call_next(request)
 
@@ -174,6 +177,18 @@ def create_app(output_root=None):
         background.add_task(execute)
         return {"id": run_id, "status": "queued"}
 
+    def read_lines(path):
+        # A poll can land mid-append; skip a torn trailing line instead of failing.
+        if not path.exists():
+            return []
+        rows = []
+        for line in path.read_text().splitlines():
+            try:
+                rows.append(json.loads(line)) if line else None
+            except ValueError:
+                continue
+        return rows
+
     @app.get("/api/runs/{run_id}")
     def get_run(run_id: str):
         folder = locate(run_id)
@@ -182,7 +197,7 @@ def create_app(output_root=None):
             if (folder / filename).exists():
                 state[key] = json.loads((folder / filename).read_text())
         for filename, key in (("ledger.jsonl", "ledger"), ("decisions.jsonl", "decisions")):
-            state[key] = [json.loads(line) for line in (folder / filename).read_text().splitlines() if line] if (folder / filename).exists() else []
+            state[key] = read_lines(folder / filename)
         return state
 
     @app.post("/api/runs/{run_id}/decisions")

@@ -49,10 +49,14 @@ export function payloadFor(source: Source) {
 
 export async function api<T>(path: string, init: RequestInit = {}, transport: typeof fetch = fetch): Promise<T> {
   let response: Response;
+  // A stalled backend must not leave the UI waiting forever.
+  const timeout = AbortSignal.timeout(120_000);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
   try {
-    response = await transport(`/api${path}`, { ...init, cache: "no-store", headers: { "Content-Type": "application/json", ...init.headers } });
+    response = await transport(`/api${path}`, { ...init, signal, cache: "no-store", headers: { "Content-Type": "application/json", ...init.headers } });
   } catch (error) {
     if (init.signal?.aborted) throw error;
+    if (timeout.aborted) throw new Error("The TwinRun server took too long to respond. Try again in a moment.");
     throw new Error("Cannot reach the TwinRun server. Check the backend connection and try again.");
   }
   if (!response.ok) {

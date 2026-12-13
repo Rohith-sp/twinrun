@@ -54,16 +54,22 @@ services:
     restart: unless-stopped
     ports:
       - "${HTTP_PORT:-80}:80"
+      - "443:443"
+      - "443:443/udp"
     environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
       DEMO_PASSWORD_HASH: ${DEMO_PASSWORD_HASH:?Run bash scripts/deploy.sh first}
       DEMO_REVIEW_TOKEN: ${DEMO_REVIEW_TOKEN:?Run bash scripts/deploy.sh first}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and the ACME account must survive container recreation.
+      - caddy_data:/data
+      - caddy_config:/config
     depends_on:
       frontend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -S -O /dev/null http://127.0.0.1/dashboard 2>&1 | grep -q '401 Unauthorized'"]
+      test: ["CMD-SHELL", "wget -S -O /dev/null http://127.0.0.1/dashboard 2>&1 | grep -qE '401 Unauthorized|30[18] '"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -72,3 +78,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+volumes:
+  caddy_data:
+  caddy_config:

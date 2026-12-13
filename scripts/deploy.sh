@@ -73,6 +73,11 @@ if ! grep -q '^DEMO_REVIEW_TOKEN=' deploy/.env; then
   printf 'DEMO_REVIEW_TOKEN=%s\n' "$review_token" >> deploy/.env
   unset review_token
 fi
+if [[ -n "${TWINRUN_DOMAIN:-}" ]]; then
+  [[ "$TWINRUN_DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || fail "Invalid TWINRUN_DOMAIN."
+  sed -i '/^SITE_ADDRESS=/d' deploy/.env
+  printf 'SITE_ADDRESS=%s\n' "$TWINRUN_DOMAIN" >> deploy/.env
+fi
 "${C[@]}" config --quiet
 case "$ACTION" in
   --check) printf 'Docker and Compose configuration OK. No services changed.\n'; exit 0 ;;
@@ -104,6 +109,6 @@ PY
 "${C[@]}" ps
 port="$(awk -F= '$1 == "HTTP_PORT" { print $2 }' deploy/.env)"
 printf '\nReady: http://<VM_PUBLIC_IP>:%s/dashboard\nLogin: demo / the password you chose.\n' "$port"
-printf 'Allow inbound TCP %s in the VM security group. Ports 3000/8000 stay private.\n' "$port"
+printf 'Allow inbound TCP %s (and 443 if using a domain) in the VM security group. Ports 3000/8000 stay private.\n' "$port"
 printf 'HTTP is unencrypted: do not submit provider keys or private data in the browser.\n'
 printf 'For updates: git pull --ff-only && bash scripts/deploy.sh\n'

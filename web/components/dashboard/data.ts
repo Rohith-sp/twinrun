@@ -9,7 +9,12 @@ function once<T>(key: string, load: () => Promise<T>): Promise<T> {
 }
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
+  let response: Response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(20_000), ...init });
+  } catch {
+    throw new Error(`${url.split("?")[0]} could not be loaded. Check the connection and retry.`);
+  }
   if (!response.ok) {
     let detail = "";
     try { detail = (await response.json()).detail ?? ""; } catch { /* not JSON */ }

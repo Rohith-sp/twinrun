@@ -109,9 +109,13 @@ The stack defaults to one backend worker, preserving process-local run limits.
 The deployment script tests the container boundary but does not spend provider
 credits or assert that live model translations always pass.
 
-## Domain later
+## Domain and HTTPS
 
-After buying a domain, point its A record to this public IP and permit 443/TCP.
-Change Caddy's `:80` site address to the domain, publish port 443, and add
-persistent Caddy certificate storage. Redeploy and confirm HTTPS before entering
-browser credentials. This HTTP configuration does not enable TLS automatically.
+1. Buy a domain and point its A record to the VM's public IP.
+2. Open inbound TCP 80 and 443 (and UDP 443 for HTTP/3) in the JarvisLabs firewall.
+3. On the VM: `TWINRUN_DOMAIN=your.domain bash scripts/deploy.sh`
+   (or set `SITE_ADDRESS=your.domain` in `deploy/.env` and rerun).
+
+Caddy then obtains and renews a Let's Encrypt certificate and redirects HTTP to
+HTTPS. Certificates live in the `caddy_data` volume and survive redeploys. Only
+enter browser credentials once HTTPS works. Responses are zstd/gzip compressed.
