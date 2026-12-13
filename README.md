@@ -35,13 +35,13 @@ make image && make demo
 flowchart TB
   subgraph A["1 · PREPARE"]
     direction LR
-    UI["Reviewer UI<br/>Next.js"] --> API["FastAPI<br/>run ledger"] --> AN["Analyze<br/>paragraphs, layouts,<br/>hazards"] --> TI["Gemini<br/>test inputs"] --> TR["Gemini<br/>translate per<br/>paragraph"] --> VAL["Validator<br/>cobol_rt allowlist"]
+    UI["Reviewer UI<br/>Next.js"] --> API["FastAPI<br/>run ledger"] --> AN["Analyzer<br/>paragraphs<br/>and hazards"] --> TI["Gemini<br/>test inputs"] --> TR["Gemini<br/>translate each<br/>paragraph"] --> VAL["Validator<br/>cobol_rt<br/>allowlist"]
   end
   subgraph B["2 · VERIFY AND REVIEW"]
     direction LR
-    SB["Docker sandbox<br/>GnuCOBOL original<br/>vs Python"] --> DF["Diff record<br/>by record<br/>train + held-out"] --> MU["Mutation +<br/>statement<br/>coverage"] --> HR["Human review<br/>accept / edit /<br/>reject"] --> EV["Evidence pack<br/>zip + SHA-256"]
-    DF -->|mismatch| RP["Gemini repair<br/>bounded loop"]
-    RP -->|re-run| SB
+    SB["Docker sandbox<br/>GnuCOBOL vs<br/>Python"] --> DF["Record diff<br/>train and<br/>held-out"] --> MU["Mutation and<br/>statement<br/>coverage"] --> HR["Human review<br/>accept, edit,<br/>reject"] --> EV["Evidence pack<br/>zip and<br/>SHA-256"]
+    DF -. mismatch .-> RP["Gemini repair<br/>bounded<br/>loop"]
+    RP -. re-run .-> SB
   end
   A ==> B
   classDef ai fill:#7a1f2b,stroke:#ff4d5e,color:#fff;
