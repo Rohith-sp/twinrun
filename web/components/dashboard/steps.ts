@@ -110,7 +110,7 @@ export function rcText(rc: RC): string {
   return rc === "FLUSH" ? "FLUSH" : `RC ${String(rc).padStart(4, "0")}`;
 }
 export function rcWord(rc: RC): string {
-  return rc === 0 ? "clean" : rc === 4 ? "inspect" : rc === 8 ? "disagrees" : rc === 12 ? "failed closed" : "not run";
+  return rc === 0 ? "clean" : rc === 4 ? "needs review" : rc === 8 ? "disagrees" : rc === 12 ? "failed closed" : "not run";
 }
 
 export function countRecords(b: Bundle, split: "train" | "holdout"): number {

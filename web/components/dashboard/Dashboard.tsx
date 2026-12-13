@@ -127,11 +127,12 @@ export default function Dashboard() {
             )}
           </select>
         </div>
+        {index?.modules[module] && <p className={s.headerNote} title={index.modules[module].summary}><b>{index.modules[module].title.split(" · ")[0]}:</b> {index.modules[module].summary}</p>}
         <div className={s.headerSpacer} />
         <button type="button" className={s.headerButton} aria-pressed={guide} onClick={() => setGuide(!guide)}>Guide {guide ? "on" : "off"}</button>
         <button type="button" className={cx(s.headerButton, s.primary)} onClick={() => { setView({ kind: "live" }); revealMain(); }}>Run with your key</button>
       </header>
-      {index?.modules[module] && <p className={s.moduleNote}><b>{index.modules[module].title.split(" · ")[0]}:</b> {index.modules[module].summary} Recorded runs. TwinRun refuses constructs it cannot yet verify.</p>}
+      {index?.modules[module] && <p className={s.moduleNote}><b>{index.modules[module].title.split(" · ")[0]}:</b> {index.modules[module].summary}</p>}
 
       <button type="button" className={s.mobileSteps} aria-expanded={navOpen} aria-controls="job-navigation"
         onClick={() => setNavOpen(!navOpen)}>
@@ -229,7 +230,7 @@ function JobCard({ bundle, runKey, rc }: { bundle: Bundle; runKey: string; rc: R
         ["corpus sha256", shortHash(bundle.provenance.corpus_sha256)],
         ["COBOL coverage", res?.cobol_coverage ? `${res.cobol_coverage.covered}/${res.cobol_coverage.total} statements` : "—"],
       ] as [string, string][]).map(([k, v]) => <div key={k} className={s.jobCell}><div className={s.jobKey}>{k}</div><div className={s.jobVal} title={v}>{v}</div></div>)}
-      <div className={s.jobVerdict}><span className={s.verdictMascots}><Mascot character="cob" mood={moods.cob} size={56} decorative />{moods.pie && <Mascot character="pie" mood={moods.pie} size={56} decorative />}</span><RCBadge rc={rc} word /><p>{verdict.length > 260 ? verdict.slice(0, 258) + "…" : verdict}</p></div>
+      <div className={s.jobVerdict}><span className={s.verdictMascots}><Mascot character="cob" mood={moods.cob} size={72} decorative />{moods.pie && <Mascot character="pie" mood={moods.pie} size={72} decorative />}</span><RCBadge rc={rc} word /><p>{verdict.length > 260 ? verdict.slice(0, 258) + "…" : verdict}</p></div>
     </section>
   );
 }
@@ -291,7 +292,7 @@ function Guide({ bundle, step }: { bundle: Bundle; step: StepId }) {
 function Legend() {
   const rows: [0 | 4 | 8 | 12 | "FLUSH", string][] = [
     [0, "The step's evidence is clean: outputs identical, statements executed, mutants killed."],
-    [4, "Needs inspection: parity holds, but some statements never ran, a mutant survived, or repair changed the program."],
+    [4, "Needs review: parity holds, but some statements never ran, a mutant survived, or repair changed the program."],
     [8, "Disagreement: COBOL and Python wrote different records, or a paragraph is FAILING."],
     [12, "Failed closed or failed: unsupported constructs, a rejected translation, or a sandbox failure. No verdict is claimed."],
     ["FLUSH", "The step did not run, because an earlier step ended the job or the configuration turns it off."],
